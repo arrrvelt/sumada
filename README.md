@@ -1,8 +1,15 @@
 # Sumada
 
-Sumada is a mobile-first event judging and tabulation app. Organizers can create an event and share its room code with judges. Judges score contestants against weighted criteria, and Sumada calculates totals and rankings, with an optional criterion used to break ties.
+Sumada is a mobile-first event judging and tabulation app. The current Phase 1 work is building the basic online event workflow; judge scoring and organizer results are still in progress. See the project references below for current implementation and planned phases.
 
 The project is under active development and is not finished. Features, workflows, and setup may change as the app takes shape.
+
+## Project references
+
+- [Tabulator plan](docs/tabulator-plan.md) — primary product scope, architecture direction, and decisions.
+- [Product definition](docs/product.md) — intended workflow and current implementation.
+- [Roadmap](docs/roadmap.md) — Phase 1 progress and later-phase direction.
+- `AGENTS.md` — coding instructions, including Expo-specific constraints.
 
 ## Current project
 
