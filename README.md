@@ -15,7 +15,8 @@ The project is under active development and is not finished. Features, workflows
 
 - Expo and React Native app with Expo Router
 - Event creation and event list backed by Supabase
-- Room-code generation for sharing an event with judges
+- Per-judge join codes: the organizer adds a judge, gets a code for that judge alone, and the judge claims it to join the event. Each code works once and then belongs to the account that claimed it.
+- An event room code, generated at event creation and displayed to the organizer. It is not used for joining and has no other role today.
 - Weighted score calculation and contestant ranking utilities
 
 ## Getting started
