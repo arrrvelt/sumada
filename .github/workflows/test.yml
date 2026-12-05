@@ -10,4 +10,5 @@ jobs:
           node-version: 22 # same version as your PC
           cache: npm # reuse downloads between runs (faster)
       - run: npm ci # install exact versions from package-lock.json
-      - run: npm test # run your 6 tests
+      - run: npm run typecheck # tsc --noEmit: does the TypeScript hold up?
+      - run: npm test # run the unit tests

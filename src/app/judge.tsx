@@ -47,7 +47,7 @@ export default function JudgeScreen() {
       {judge ? (
         <>
           <ThemedText type="title">Hi, {judge.name}!</ThemedText>
-          <ThemedText>You're judging {judge.events?.name}.</ThemedText>
+          <ThemedText>You&apos;re judging {judge.events?.name}.</ThemedText>
           <ThemedText type="small">
             Your scoresheet comes in the next step.
           </ThemedText>
