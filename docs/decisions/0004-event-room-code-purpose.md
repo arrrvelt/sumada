@@ -1,13 +1,13 @@
 # 0004. What is the event room code for?
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** project owner
-- **Relates to:** BELL-11; `docs/tabulator-plan.md` §6, which records the room code's current role as open
+- **Relates to:** BELL-11, BELL-12; `docs/tabulator-plan.md` §6, which recorded the room code's role as open; BELL-10, which keeps room-code generation working
 
 ## Context
 
-Every event carries a `room_code`: `room_code text unique not null` on `events` (`supabase/schema.sql:6`). It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer twice — in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`), both labelled "Room code".
+Every event carries a `room_code`: `room_code text unique not null` on `events` (`supabase/schema.sql:7`). It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer twice — in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`), labelled "Room code" in both places.
 
 Nothing reads it. No code path uses the room code to join an event, to look one up, or to authorize anyone. Judges join with their own personal `join_code` instead: the organizer generates a per-judge code when adding a judge (`src/app/event/[id].tsx:145`), and the judge enters it on the judge screen, which calls the `claim_judge` RPC (`src/app/judge.tsx:28`). That function sets `judges.user_id` to the caller only when the code matches an unclaimed judge (`supabase/schema.sql:157`), so each code works once and then belongs to that account.
 
@@ -36,7 +36,7 @@ Remove the two "Room code" lines from the event list and the event screen. The c
 Drop the display, the generation, and the column.
 
 - **For:** the cleanest model. Nothing unused in the schema and nothing unexplained on screen.
-- **Against:** this is the only option that costs a schema change — dropping a `not null unique` column — so **it is the only option gated on ADR 0001**, which is still Proposed. It also throws away a ready-made unique short identifier that would have to be reinvented if option 4 is ever chosen.
+- **Against:** this is the only option that costs a schema change — dropping a `not null unique` column — so **it is the only option gated on ADR 0001**, which was still Proposed when these options were weighed. It also throws away a ready-made unique short identifier that would have to be reinvented if option 4 is ever chosen.
 
 ### 4. Promote it to a real feature later
 
@@ -55,8 +55,22 @@ Option 3 is the only option requiring a schema change, so it is the only one tha
 
 ## Decision
 
-_Pending the owner's choice._
+**Option 2: stop displaying the room code, keep the column.** The owner chose to remove the two "Room code" lines from the organizer's screens and leave `events.room_code` exactly as it is.
+
+Option 1 was rejected because documenting the label honestly fixes the docs without fixing the screen: the code would keep sitting next to the judges list, still reading like the code a judge joins with. Option 3 was rejected because dropping a `not null unique` column costs a schema change for something that can simply stop being shown, and it discards a ready-made unique short identifier. Option 4 was not chosen now because it is later-phase work with its own unanswered question about who the joining person is; it stays available, since nothing is being thrown away.
 
 ## Consequences
 
-To be recorded once the decision is made. This ADR changes no code, no SQL and no screens.
+1. **Two display sites are removed by follow-up build work.** The event list line (`src/app/(app)/index.tsx:49`) and the event screen line (`src/app/event/[id].tsx:178`). That is the whole change: two lines of UI. It is not part of this ADR, and it needs no schema change, so it was never gated on [ADR 0001](0001-schema-file-rerunnability.md).
+
+2. **The column and its constraints do not change.** `events.room_code` stays `text unique not null` (`supabase/schema.sql:7`), so the app must still generate a unique code on every event creation (`src/app/create-event.tsx:21`).
+
+3. **Collision handling is still necessary.** Because the column keeps its `not null unique` constraint, a generated code that already exists still fails the insert, and the organizer still sees a raw database error instead of their new event. BELL-10 — retry on a duplicate room code when creating an event — is **not** made redundant by this decision. Do not read "the room code is no longer displayed" as "the room code is unused, so the retry can be dropped." Nothing stops failing just because nothing shows the value.
+
+4. **The column becomes invisible, so the docs carry its explanation.** Whoever next reads the schema will find a `not null unique` column that no screen shows. `docs/tabulator-plan.md` §6 records why it is there and that it has no current job.
+
+5. **Option 4 stays available as a later candidate.** A shared event-wide join code, or a spectator/results lookup, can still use this column and its uniqueness. Choosing it later would mean answering how a person joining with a shared code is identified, since per-judge codes are what tie a score to a named judge today (`claim_judge`, `supabase/schema.sql:157`).
+
+6. **The organizer loses the short identifier for telling same-named events apart.** This is the accepted cost of option 2. If it turns out to matter, the data is still there and the display can come back with a label that does not read as a join code.
+
+7. **This ADR changes no code, no SQL and no screens.** Removing the two display lines is separate build work.
