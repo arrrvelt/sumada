@@ -148,7 +148,7 @@ Finish the basic online organizer-to-judge-to-results workflow in Sumada.
 
 ### Remaining Phase 1 work
 
-- **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) — but no scoresheet screen exists; `src/app/judge.tsx:51-53` is still the placeholder. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
+- **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) — and the judge screen now lists the contestants of the judge's event (`src/app/judge.tsx`). What remains is score entry: the inputs that write `scores` rows. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
 - **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps.
 - **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy; [ADR 0001](decisions/0001-schema-file-rerunnability.md) is now **Accepted**, so that gate is cleared and both land in one new numbered migration. This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
 
