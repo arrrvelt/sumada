@@ -1,9 +1,9 @@
 # 0001. Should `supabase/schema.sql` be safely rerunnable?
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** project owner
-- **Relates to:** BELL-6; Phase 1 steps 9 and 10, which both add to this file
+- **Relates to:** BELL-6, BELL-12; Phase 1 steps 9 and 10, which both add to this file; [the organizer-closed scoring spec](../specs/organizer-closed-scoring.md), which was blocked on this
 
 ## Context
 
@@ -63,8 +63,34 @@ Option 4 is the most attractive end state and worth revisiting once the schema s
 
 ## Decision
 
-_Pending the owner's choice._
+**Option 3, entered by its cheap route.** The owner accepted the recommendation:
+
+1. **`supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql`, unchanged.** No guard clauses added, no statements rewritten, no policies touched, no reordering. The move is a `git mv` and nothing else. That is the point of the cheap route: nothing is edited, so no policy can quietly change meaning in the move, and the file that has already been reviewed stays the file that was reviewed.
+2. **Every later schema change is a new numbered migration file.** Nothing appends to `0001_initial_schema.sql` again, ever — not a column, not a policy, not a grant. The journal stops growing here.
+3. **A readable current-state schema is not required now.** When someone actually needs one, it can be generated with `supabase db dump` rather than maintained by hand. Option 4's declarative rewrite remains worth revisiting once the schema settles after Phase 1.
+
+### Naming convention for later migrations
+
+So the next person does not have to invent one:
+
+- `supabase/migrations/NNNN_<short_snake_case_description>.sql`
+- `NNNN` is a four-digit, zero-padded sequence continuing from `0001`: the next file is `0002_...`, then `0003_...`. Increment by one; never renumber or reuse a number, and never renumber `0001_initial_schema.sql`.
+- The description says what the migration does, not which issue asked for it — `0002_add_events_scoring_closed.sql`, not `0002_bell_14.sql`.
+- One migration per logical change. A change that needs both a column and a policy condition — organizer-closed scoring, for example — is one migration, because the two halves are meaningless apart.
+
+If the owner later adopts `supabase migration new`, that command generates a timestamp prefix (`20261205120000_name.sql`) instead of a sequence number. Timestamps sort after `0001`, so mixing the two is safe as long as nothing renumbers the initial file; note that whether the Supabase CLI accepts a four-digit version alongside timestamped ones has not been tested against the CLI here.
 
 ## Consequences
 
-To be recorded once the decision is made. Implementing the chosen option is separate work; this ADR changes no SQL.
+1. **The two Phase 1 schema changes that were waiting on this are unblocked.** The new state on `events` for organizer-closed scoring, and the matching condition on the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`), can now be written. Both land together in one new numbered migration, not as an edit to the initial file. [The organizer-closed scoring spec](../specs/organizer-closed-scoring.md) records that this gate is cleared.
+
+2. **Performing the move is separate build work, not part of this ADR.** No file is moved by this decision. The follow-up that does it should expect to update documentation as well as the repository:
+
+   - Every document that names `supabase/schema.sql` by path needs the new path: `docs/tabulator-plan.md`, `docs/product.md`, `docs/roadmap.md`, `docs/specs/organizer-closed-scoring.md`, and ADRs 0001 through 0004 — including this one.
+   - **Line-number citations throughout the docs will shift**, because the content moves into a file of the same length but under a different name, and later migrations will no longer extend it. Citations like `supabase/schema.sql:272-294` stay valid as line numbers within the moved file, but any citation written after a later migration lands must point at the right file. Treat the citation sweep as part of the move, not as a cleanup for later.
+
+3. **"Re-apply the schema" still is not a step, and that is fine.** The cheap route does not make the initial file idempotent, so re-running it against an existing database still fails on the first `create table`. What it fixes is the growth: from here, applying new changes means applying the new migrations, which is what the Supabase CLI does.
+
+4. **Reading the current schema still means replaying files**, until someone generates a dump. That is the deferred half of option 3, accepted deliberately: it costs nothing to defer and nothing to do later.
+
+5. **This ADR changes no SQL and moves no file.**

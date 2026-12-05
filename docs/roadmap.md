@@ -26,24 +26,26 @@ The steps 1–8 check was code inspection only: nobody ran the app, walked the s
 
 These are the details behind the earlier request for owner input; they are narrower than the initial list:
 
-- **Results completeness:** decide whether rankings use available scores or wait for all active judges and contestants, and when the organizer may treat results as final. Current utility behavior averages the sheets supplied, so that behavior alone should not be mistaken for an event policy. With no per-judge submit (ADR 0003), nothing in the data marks a judge as finished.
+- **Results completeness:** decide whether rankings use available scores or wait for all active judges and contestants, and when the organizer may treat results as final. Current utility behavior averages the sheets supplied, so that behavior alone should not be mistaken for an event policy. With no per-judge submit (ADR 0003), nothing in the data marks a judge as finished, and with a minimum score of 0 ([ADR 0002](decisions/0002-criterion-scale.md)) a zero cannot be read as "not scored" — so the answer has to be expressed in terms of which score rows exist.
 - **Tie behavior and display rounding** on the results screen.
 
 Decided since:
 
 - **Scoring lifecycle:** settled — autosave, no submit step, judges may revise while scoring is open, and the organizer closes scoring for the event ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
-- **Criterion scale:** the owner has chosen decimal scores. The number of decimal places and the minimum score are with the owner; the full rule is being recorded as ADR 0002.
+- **Criterion scale:** settled — a score runs from 0 to the criterion's configured maximum, with one decimal place allowed ([ADR 0002](decisions/0002-criterion-scale.md)).
+- **Schema file structure:** settled — `supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration ([ADR 0001](decisions/0001-schema-file-rerunnability.md)). Performing the move is build work that has not happened yet.
+- **The event room code:** settled — stop displaying it, keep the column ([ADR 0004](decisions/0004-event-room-code-purpose.md)). The column keeps its `unique not null` constraint, so generation and collision handling on event creation stay necessary.
 
 Other earlier questions are resolved or deferred by the current direction:
 
 - **Organizer authentication and judge join codes:** these are already represented in the current app and remain the Phase 1 starting point; no need to reopen unless implementation reveals a problem.
-- **Closing scoring is now Phase 1.** The owner identified it as a basic-workflow requirement, so the deferral below no longer covers it; see the [spec](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, so it waits on [ADR 0001](decisions/0001-schema-file-rerunnability.md).
+- **Closing scoring is now Phase 1.** The owner identified it as a basic-workflow requirement, so the deferral below no longer covers it; see the [spec](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, which land together in one new numbered migration now that [ADR 0001](decisions/0001-schema-file-rerunnability.md) is Accepted.
 - **Event dates, general statuses, and rounds:** still deferred. They are not present in the reviewed current workflow and are not needed to complete the stated Phase 1 steps. Closing scoring is the single exception above, and it is not a reason to build a general event lifecycle.
 - **Release/pilot expectations:** not required to finish the stated Phase 1 screens. Pre-launch hardening is explicitly later work.
 - **Offline sync:** explicitly later-phase work, after proving the basic online workflow.
 - **Persistence:** SQLite via `expo-sqlite`; Drizzle is removed from the architecture.
 
-Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). Two are **Proposed** and awaiting the owner: [ADR 0001](decisions/0001-schema-file-rerunnability.md) on how `supabase/schema.sql` should be structured, which gates both remaining Phase 1 schema changes, and [ADR 0004](decisions/0004-event-room-code-purpose.md) on what the event room code is for.
+Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). All four — [0001](decisions/0001-schema-file-rerunnability.md) schema file structure, [0002](decisions/0002-criterion-scale.md) criterion scale, [0003](decisions/0003-score-lifecycle.md) score lifecycle, [0004](decisions/0004-event-room-code-purpose.md) event room code — are **Accepted**. None is awaiting the owner, and no Phase 1 work is blocked on a decision. What remains for the basic workflow is the two open questions above, which are answered when the results screen is designed.
 
 ## Implementation constraints
 

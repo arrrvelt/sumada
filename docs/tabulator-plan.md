@@ -68,9 +68,9 @@ The event screen collects criterion names, weights, and maximum values. It displ
 
 ### Phase 1 direction
 
-The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. Two of the rules below are now settled by ADRs; the rest remain **open** until agreed and reflected in the working flow:
+The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. The first two rules below are settled by ADRs; the rest remain **open** until agreed and reflected in the working flow:
 
-- **Criterion scale:** the current UI has a maximum score. The owner has confirmed that **decimal scores are allowed**, not whole numbers only. Two details — how many decimal places, and what the minimum score is — are with the owner, and the full decision will be recorded as ADR 0002.
+- **Criterion scale:** settled. A score runs from **0 to the criterion's configured maximum**, and a judge may enter **one decimal place** (for example `8.5`). The maximum stays per criterion, as the event UI already has it. See [ADR 0002](decisions/0002-criterion-scale.md), which also records the cost of a minimum of 0: a deliberate zero and a missing score produce the same weighted total, so completeness must be judged from which score rows exist.
 - **Score editing and submission:** settled. Scores autosave as the judge enters them, there is no submit step, a judge may revise freely while scoring is open, and the organizer closes scoring for the whole event. See [ADR 0003](decisions/0003-score-lifecycle.md) and [the organizer-closed scoring spec](specs/organizer-closed-scoring.md).
 - **Completeness:** define when results are provisional and when the organizer can treat them as complete.
 - **Missing or partial scores:** decide whether to calculate from scores received or wait for every active judge and contestant. The utility averages the sheets it receives; that is calculation behavior, not a settled event policy.
@@ -105,7 +105,7 @@ Revisit feasibility only after the basic online flow and the later offline phase
 
 - Supabase authentication and event data access are present in the app.
 - **Judges join with their own personal join code, not the event room code.** Each judge row carries a unique `join_code` (`supabase/schema.sql:154`). The organizer generates it when adding a judge on the event screen (`src/app/event/[id].tsx:145`) and sees each judge's code and joined state there. The judge enters that code on the judge screen, which calls the `claim_judge` RPC (`src/app/judge.tsx:28`). That function is `security definer` and sets `judges.user_id` to the caller only when the code matches a judge that nobody has claimed yet (`supabase/schema.sql:157`), so a code works once and then belongs to that account.
-- **The event `room_code` is not part of joining.** It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`). No code path reads it to join an event or to authorize anyone. Its only current role is being shown to the organizer. What it is for is **open**: the options are recorded in [ADR 0004](decisions/0004-event-room-code-purpose.md), **Proposed**, awaiting the owner's choice.
+- **The event `room_code` is not part of joining, and will stop being displayed.** It is generated when the event is created (`src/app/create-event.tsx:21`) and today displayed to the organizer in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`). No code path reads it to join an event or to authorize anyone. [ADR 0004](decisions/0004-event-room-code-purpose.md) is **Accepted**: those two display lines are removed, and the column stays. `events.room_code` keeps its `text unique not null` constraint (`supabase/schema.sql:7`), so the app still generates a unique code on every event creation — and collision handling on insert is still needed (BELL-10). "No longer displayed" does not mean unused.
 - The row-level security policies in `supabase/schema.sql` were reviewed as part of the step 1–8 check described in §8 — verified by code inspection, meaning the policy statements were read. That is not a security audit: nothing was tested against a live database, and concrete access policies still need review against the finished workflow before release.
 
 ### Decisions for later review
@@ -150,7 +150,7 @@ Finish the basic online organizer-to-judge-to-results workflow in Sumada.
 
 - **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) — but no scoresheet screen exists; `src/app/judge.tsx:51-53` is still the placeholder. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
 - **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps.
-- **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, so it is gated on [ADR 0001](decisions/0001-schema-file-rerunnability.md). This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
+- **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy; [ADR 0001](decisions/0001-schema-file-rerunnability.md) is now **Accepted**, so that gate is cleared and both land in one new numbered migration. This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
 
 ### Verification of steps 1–8
 
@@ -198,24 +198,26 @@ The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data set
 
 Questions 1 and 2 of the original list are no longer open; they are decided in ADRs.
 
-1. **Criterion scale** — the owner has chosen **decimal scores**, not whole numbers only. How many decimal places, and what the minimum score is, are with the owner; the complete decision is being recorded as ADR 0002, which will replace this entry.
+1. **Criterion scale** — [ADR 0002](decisions/0002-criterion-scale.md), **Accepted**: a score runs from **0 to the criterion's configured maximum**, with **one decimal place** allowed (`8.5`). Decimals are optional and the maximum stays per criterion. The accepted cost of the minimum of 0 is that a deliberate zero and a missing score produce the same weighted total, so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
 2. **Score lifecycle** — [ADR 0003](decisions/0003-score-lifecycle.md), **Accepted**: scores autosave, there is no submit step, a judge may revise while scoring is open, and the organizer closes scoring for the whole event. The close is specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md).
 
 ### Still open for the Phase 1 scoring flow
 
 Numbering is kept from the original list, so these three questions keep the numbers they have always had.
 
-3. When are results complete, and how should missing or partial scores affect rankings?
+3. When are results complete, and how should missing or partial scores affect rankings? **Constraint on any answer:** completeness must be defined by **which `scores` rows exist**, not by inspecting score values. [ADR 0002](decisions/0002-criterion-scale.md) sets the minimum score at 0, so a value of 0 cannot be read as "not scored", and [ADR 0003](decisions/0003-score-lifecycle.md) adds no per-judge submit to read instead. The database keeps the distinction — one row per judge, contestant and criterion (`supabase/schema.sql:51-58`) — so an unentered score has no row at all.
 4. What tie behavior should the organizer results screen show?
 5. How should results be rounded for display?
 
 These questions do not prevent the current documented direction. Resolve them when the relevant Phase 1 behavior is designed; record the answer in an ADR, point to it here, and update the product and roadmap summaries as needed.
 
-### Open technical decisions
+### Technical decisions
 
-Architecture decisions are recorded as ADRs in `docs/decisions/`. Anything with **Status: Proposed** is not settled; do not build on it.
+Architecture decisions are recorded as ADRs in `docs/decisions/`. **No ADR is Proposed; nothing here is awaiting the owner.** All four are Accepted, so they can be built on:
 
-1. [How `supabase/schema.sql` should be structured](decisions/0001-schema-file-rerunnability.md) — whether it stays an append-only journal, becomes idempotent, moves to numbered migrations, or is rewritten as a current-state schema. **Proposed**; awaiting the owner's choice. Both schema changes Phase 1 now needs — the judge scoresheet's and organizer-closed scoring's — wait on this.
-2. [What the event room code is for](decisions/0004-event-room-code-purpose.md) — keep it as an organizer-facing label, stop displaying it, remove it, or give it a real job later. **Proposed**; awaiting the owner's choice. Only removal needs a schema change, so only removal is gated on ADR 0001.
+1. [How `supabase/schema.sql` should be structured](decisions/0001-schema-file-rerunnability.md) — **Accepted**: the file moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration (`NNNN_<short_snake_case_description>.sql`). Nothing appends to the initial file again. This clears the gate on both schema changes Phase 1 needs. The move itself is build work that has not happened yet, so paths and line numbers cited in these docs will need a sweep when it does.
+2. [Criterion scale](decisions/0002-criterion-scale.md) — **Accepted**: 0 to the criterion's maximum, one decimal place.
+3. [Score lifecycle](decisions/0003-score-lifecycle.md) — **Accepted**: autosave, no submit step, organizer closes scoring for the event.
+4. [What the event room code is for](decisions/0004-event-room-code-purpose.md) — **Accepted**: stop displaying it, keep the column. No schema change, and the generation and its collision handling stay as they are.
 
-Accepted decisions so far: [ADR 0003](decisions/0003-score-lifecycle.md), the score lifecycle.
+If a new technical question comes up, add it here as a new ADR with **Status: Proposed** and do not build on it until the owner decides.

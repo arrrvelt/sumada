@@ -44,7 +44,8 @@ Use SQLite through `expo-sqlite` for local persistence. Supabase remains the cur
 
 These are decided by the owner and recorded as ADRs. They are not implemented yet — the scoresheet screen that would honor them does not exist.
 
-- **Scores may use decimals.** A judge is not limited to whole numbers. How many decimal places, and what the minimum score is, are with the owner; the complete rule is being recorded as ADR 0002.
+- **A score runs from 0 to the criterion's maximum, with one decimal place.** Each criterion carries its own maximum, set by the organizer. A judge may enter one decimal place — `8.5` — and decimals are optional, so `8` is valid too. Two or more decimal places are not part of the scale ([ADR 0002](decisions/0002-criterion-scale.md)).
+- **A score of 0 is legal, so a zero is not a marker for "not scored."** Because the minimum is 0, a deliberate zero and an unentered score contribute the same amount to a weighted total. The distinction lives in the `scores` rows — an unentered score has no row — so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0 ([ADR 0002](decisions/0002-criterion-scale.md)).
 - **Scores autosave; there is no submit step.** A score is stored as the judge enters it, and the judge can change it freely while scoring is open. There is no draft state, no per-judge submit, and no per-judge lock ([ADR 0003](decisions/0003-score-lifecycle.md)).
 - **The organizer closes scoring for the whole event**, which ends the judging period for every judge at once, and can reopen it. Closing is a property of the event, not of a judge ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
 
@@ -52,8 +53,8 @@ These are decided by the owner and recorded as ADRs. They are not implemented ye
 
 The repository provides some starting behavior but does not settle the remaining product rules:
 
-- Criteria currently expose a weight and maximum score in the event UI. The decimal rule above still has to reach the UI, and no minimum or increment is enforced there today.
-- The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. The product still needs to define when results are complete and how partial or missing judge scores affect final results.
+- Criteria currently expose a weight and maximum score in the event UI. The agreed scale above is not enforced anywhere in the code yet: `scores.score` is an unconstrained `numeric` (`supabase/schema.sql:51-58`), there is no scoresheet screen to validate input, and the event UI only requires a criterion maximum above 0.
+- The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. The product still needs to define when results are complete and how partial or missing judge scores affect final results — and that definition has to be based on which score rows exist, not on score values, because 0 is a legal score.
 - Tie behavior and display rounding on the results screen are undecided.
 
 Use the current code as evidence for existing behavior. Record any agreed policy here when it is decided; do not infer it from the old plan alone.
