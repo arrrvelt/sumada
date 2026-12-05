@@ -16,16 +16,34 @@ export default function CreateEventScreen() {
     }
 
     setSaving(true);
-    const { error } = await supabase
-      .from("events")
-      .insert({ name: name.trim(), room_code: generateRoomCode() });
-    setSaving(false);
+    // Room codes are random and events.room_code is unique, so two events can
+    // land on the same code. Retry with a fresh one, like addJudge does for
+    // judge join codes. The finally clause frees the button on every exit.
+    try {
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const { error } = await supabase
+          .from("events")
+          .insert({ name: name.trim(), room_code: generateRoomCode() });
 
-    if (error) {
-      Alert.alert("Could not create event", error.message);
-      return;
+        if (!error) {
+          router.back();
+          return;
+        }
+
+        // 23505 is Postgres' unique-violation code: the code was taken.
+        if (error.code !== "23505") {
+          Alert.alert("Could not create event", error.message);
+          return;
+        }
+      }
+
+      Alert.alert(
+        "Could not create event",
+        "Couldn't find a free code. Please try again.",
+      );
+    } finally {
+      setSaving(false);
     }
-    router.back();
   }
 
   return (
