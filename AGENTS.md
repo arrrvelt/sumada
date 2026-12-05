@@ -129,7 +129,8 @@ A task is **not done** until `npx expo lint`, `npx tsc --noEmit` and the tests f
 
 - Small functions, explicit types, no `any` without a comment explaining why.
 - Prefer boring, readable code over clever code. Prefer the idiomatic Expo or Supabase approach over a workaround.
-- Mobile UI: large tap targets, works one-handed, supports dark mode.
+- Mobile UI: large tap targets, works one-handed.
+- **The app is light-mode only.** `app.json` sets `"userInterfaceStyle": "light"`, so the theme helpers in `src/hooks/use-theme.ts` and `src/constants/theme.ts` always resolve light colors. Use those helpers rather than hard-coded colors, but do not add dark-mode styling or variants as part of another task — dark mode is a roadmap candidate (`docs/tabulator-plan.md` §7), not a current capability.
 
 ## Learning goal
 

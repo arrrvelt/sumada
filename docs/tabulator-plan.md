@@ -45,7 +45,7 @@ Event
 ### Roles and current workflow
 
 - **Organizer:** signs in, creates and lists events, and manages criteria, contestants, and judge invitations in the current app.
-- **Judge:** joins an event using a code. The join flow exists; the judge scoresheet is the next Phase 1 step.
+- **Judge:** joins an event using the personal join code the organizer created for them (see §6). The join flow exists; the judge scoresheet is the next Phase 1 step.
 - **Results viewer:** the organizer's results and ranking screen is planned as the last Phase 1 step.
 
 The current screens establish a starting workflow, not every final product rule. Multi-round events, organizations, and a separate read-only viewer are later candidates.
@@ -103,7 +103,8 @@ Revisit feasibility only after the basic online flow and the later offline phase
 ### Current evidence and owner report
 
 - Supabase authentication and event data access are present in the app.
-- Judges join with event codes in the current flow.
+- **Judges join with their own personal join code, not the event room code.** Each judge row carries a unique `join_code` (`supabase/schema.sql:154`). The organizer generates it when adding a judge on the event screen (`src/app/event/[id].tsx:145`) and sees each judge's code and joined state there. The judge enters that code on the judge screen, which calls the `claim_judge` RPC (`src/app/judge.tsx:28`). That function is `security definer` and sets `judges.user_id` to the caller only when the code matches a judge that nobody has claimed yet (`supabase/schema.sql:157`), so a code works once and then belongs to that account.
+- **The event `room_code` is not part of joining.** It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`). No code path reads it to join an event or to authorize anyone. Its only current role is being shown to the organizer; whether it should have a further role is **open** and no future use has been decided.
 - The owner reports that the SQL policy was checked during Phase 1 steps 1–8. This is owner-reported progress; this plan does not claim an independent policy audit.
 
 ### Decisions for later review
@@ -121,6 +122,7 @@ The original plan raised additional product and operational topics. Keep them vi
 - Judge abstention or conflicts of interest.
 - Result exports, printable reports, and announcement presentation.
 - Accessibility, localization, event dates/time zones, and long-event battery use.
+- Dark mode. The app is pinned to light mode (`app.json` sets `"userInterfaceStyle": "light"`), so the theme helpers in `src/hooks/use-theme.ts` and `src/constants/theme.ts` only ever resolve light colors. Supporting dark mode is a candidate, not a current capability.
 - Device loss, data retention, and recovery.
 - Organizations, templates, pricing, and a web dashboard.
 - Local-network hosting and its device, network, and platform constraints.
@@ -161,13 +163,15 @@ Steps 1–8, including the Expo SDK 58 upgrade and SQL policy review, are report
 
 ## 9. Phased roadmap
 
+The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data setup and is not part of that numbering.
+
 | Phase | Goal | Scope and status |
 |---|---|---|
-| 0. Foundations | Establish the app and data foundation. | Steps 1–8 are owner-reported complete, including the Expo SDK 58 upgrade and SQL policy review. |
-| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress: judge scoresheet (step 9), then organizer results and ranking (step 10). |
+| 0. Foundations | Establish the app and data foundation. | Complete: the Expo app with Expo Router, the Supabase project for authentication and event data, and local SQLite initialization. Not covered by the step numbering. |
+| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress. Steps 1–8 — the organizer and judge screens, the Expo SDK 58 upgrade, and the SQL policy review — are owner-reported complete. Remaining: judge scoresheet (step 9), then organizer results and ranking (step 10). |
 | 2. Offline and readiness | Prove offline scoring/sync and complete pre-launch hardening. | Later phase; design details remain open until Phase 1 is proven. |
 | 3. Local network | Support scoring on a local network without internet, if still needed. | Candidate; revisit after online and offline workflows work. |
-| 4. Contest formats and presentation | Add selected formats and event presentation features. | Candidate: rounds, alternative scoring, exports, leaderboard or announcement views, accessibility and localization work. |
+| 4. Contest formats and presentation | Add selected formats and event presentation features. | Candidate: rounds, alternative scoring, exports, leaderboard or announcement views, dark mode, accessibility and localization work. |
 | 5. Product expansion | Consider broader organizational and commercial features. | Candidate: organizations, billing, templates, and web dashboard. |
 
 ---
@@ -193,3 +197,9 @@ Steps 1–8, including the Expo SDK 58 upgrade and SQL policy review, are report
 5. How should results be rounded for display?
 
 These questions do not prevent the current documented direction. Resolve them when the relevant Phase 1 behavior is designed; record the answer here and update the product and roadmap summaries as needed.
+
+### Open technical decisions
+
+Architecture decisions are recorded as ADRs in `docs/decisions/`. Anything with **Status: Proposed** is not settled; do not build on it.
+
+1. [How `supabase/schema.sql` should be structured](decisions/0001-schema-file-rerunnability.md) — whether it stays an append-only journal, becomes idempotent, moves to numbered migrations, or is rewritten as a current-state schema. **Proposed**; awaiting the owner's choice.
