@@ -10,4 +10,9 @@ jobs:
           node-version: 22 # same version as your PC
           cache: npm # reuse downloads between runs (faster)
       - run: npm ci # install exact versions from package-lock.json
-      - run: npm test # run your 6 tests
+      # The three checks AGENTS.md calls "done". Each step fails the job if it
+      # exits non-zero, so a lint error or a type error now blocks a PR the same
+      # way a failing test does.
+      - run: npm run lint # expo lint
+      - run: npm run typecheck # tsc --noEmit
+      - run: npm test # the unit tests
