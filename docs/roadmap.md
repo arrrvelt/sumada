@@ -8,13 +8,14 @@ This roadmap reflects the owner's latest clarification and the current repositor
 
 **Goal:** finish the core event workflow in the current app.
 
-**Progress reported by the owner:**
+**Progress:**
 
-- Steps 1–8 complete, including the Expo SDK 58 upgrade and SQL policy review.
-- Step 9, judge scoresheet, in progress.
-- Step 10, organizer results and ranking, is the final Phase 1 step.
+- Steps 1–8 complete, including the Expo SDK 58 upgrade and SQL policy review. **Verified by code inspection** — checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history.
+- Step 9, judge scoresheet, incomplete. Its database policy portion is done (`supabase/schema.sql:272-294`); no scoresheet screen exists yet (`src/app/judge.tsx:51-53` is the placeholder).
+- Step 10, organizer results and ranking, is the final Phase 1 step and has not started.
+- Organizer-closed scoring, added by the owner as a basic-workflow requirement, is specified and not started ([spec](specs/organizer-closed-scoring.md)).
 
-The progress above is owner-reported; confirm completion against working app behavior as these steps land.
+The steps 1–8 check was code inspection only: nobody ran the app, walked the screens on a device, or ran the test suite. Confirm the flows against working app behavior before treating Phase 1 as proven.
 
 ## Later phases
 
@@ -25,17 +26,24 @@ The progress above is owner-reported; confirm completion against working app beh
 
 These are the details behind the earlier request for owner input; they are narrower than the initial list:
 
-- **Scoring lifecycle and completeness:** define draft/edit, submission, whether judges may revise, and when results count as complete. Existing screens do not yet provide the scoresheet/results workflow; the utility averages supplied sheets but does not define submission state.
-- **Missing or partial scores:** decide whether rankings use available scores or wait for all active judges and contestants. Current utility behavior averages the sheets supplied, so that behavior alone should not be mistaken for an event policy.
-- **Criterion scale:** current setup has weight and maximum score; decide whether Phase 1 needs minimum values or fractional increments.
+- **Results completeness:** decide whether rankings use available scores or wait for all active judges and contestants, and when the organizer may treat results as final. Current utility behavior averages the sheets supplied, so that behavior alone should not be mistaken for an event policy. With no per-judge submit (ADR 0003), nothing in the data marks a judge as finished.
+- **Tie behavior and display rounding** on the results screen.
+
+Decided since:
+
+- **Scoring lifecycle:** settled — autosave, no submit step, judges may revise while scoring is open, and the organizer closes scoring for the event ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
+- **Criterion scale:** the owner has chosen decimal scores. The number of decimal places and the minimum score are with the owner; the full rule is being recorded as ADR 0002.
 
 Other earlier questions are resolved or deferred by the current direction:
 
 - **Organizer authentication and judge join codes:** these are already represented in the current app and remain the Phase 1 starting point; no need to reopen unless implementation reveals a problem.
-- **Event dates, statuses, and rounds:** not present in the reviewed current workflow and not needed to complete the stated Phase 1 steps. Defer them unless the owner identifies a basic-workflow requirement.
+- **Closing scoring is now Phase 1.** The owner identified it as a basic-workflow requirement, so the deferral below no longer covers it; see the [spec](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, so it waits on [ADR 0001](decisions/0001-schema-file-rerunnability.md).
+- **Event dates, general statuses, and rounds:** still deferred. They are not present in the reviewed current workflow and are not needed to complete the stated Phase 1 steps. Closing scoring is the single exception above, and it is not a reason to build a general event lifecycle.
 - **Release/pilot expectations:** not required to finish the stated Phase 1 screens. Pre-launch hardening is explicitly later work.
 - **Offline sync:** explicitly later-phase work, after proving the basic online workflow.
 - **Persistence:** SQLite via `expo-sqlite`; Drizzle is removed from the architecture.
+
+Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). Two are **Proposed** and awaiting the owner: [ADR 0001](decisions/0001-schema-file-rerunnability.md) on how `supabase/schema.sql` should be structured, which gates both remaining Phase 1 schema changes, and [ADR 0004](decisions/0004-event-room-code-purpose.md) on what the event room code is for.
 
 ## Implementation constraints
 

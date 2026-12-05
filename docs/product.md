@@ -10,8 +10,8 @@ The immediate goal is a basic, working online Phase 1. Offline sync and broader 
 
 ## Users and workflow
 
-- **Organizer:** creates an event, configures criteria, contestants, and judge invitations, then reviews results.
-- **Judge:** joins an event with a code and submits scores for contestants.
+- **Organizer:** creates an event, configures criteria, contestants, and judge invitations, then reviews results. Planned for Phase 1: the organizer also closes scoring for the event when judging is over, and can reopen it ([spec](specs/organizer-closed-scoring.md)).
+- **Judge:** joins an event with their personal join code and scores contestants. Planned scoring behavior is autosave with no submit step ([ADR 0003](decisions/0003-score-lifecycle.md)).
 
 The judge scoresheet and organizer results screen are still being built. Do not describe the complete workflow as implemented until those screens and their data flows are in place.
 
@@ -27,7 +27,12 @@ Repository evidence:
 - Pure TypeScript weighted score, contestant average, and ranking utilities, with tests.
 - `expo-sqlite` initializes local tables, including a scores table. The schema alone does not establish a working score-entry flow or offline synchronization.
 
-Owner-reported Phase 1 progress (from the project update, not independently verified by source inspection): steps 1–8 are complete, including the Expo SDK 58 upgrade and SQL policy review; step 9, the judge scoresheet, is in progress; step 10, organizer results and ranking, is the final Phase 1 step. Keep this progress distinct from repository evidence until each flow is implemented and confirmed.
+Phase 1 progress:
+
+- **Steps 1–8 are complete, verified by code inspection.** They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade. Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so nothing here is verified at runtime.
+- **Step 9, the judge scoresheet, is incomplete.** Its database policy portion is done (`supabase/schema.sql:272-294`), but no scoresheet screen exists — `src/app/judge.tsx:51-53` is still the placeholder that tells the judge their scoresheet comes in the next step.
+- **Step 10, organizer results and ranking, is the final Phase 1 step** and has not started.
+- **Organizer-closed scoring** was added as a Phase 1 requirement and is specified but not started ([spec](specs/organizer-closed-scoring.md)).
 
 ## Persistence direction
 
@@ -35,10 +40,20 @@ Use SQLite through `expo-sqlite` for local persistence. Supabase remains the cur
 
 ## Product rules to confirm during Phase 1
 
-The repository provides some starting behavior but does not settle all product rules:
+### Agreed scoring rules
 
-- Criteria currently expose a weight and maximum score in the event UI. Minimum values, increments, and supported scale formats are not evident.
+These are decided by the owner and recorded as ADRs. They are not implemented yet — the scoresheet screen that would honor them does not exist.
+
+- **Scores may use decimals.** A judge is not limited to whole numbers. How many decimal places, and what the minimum score is, are with the owner; the complete rule is being recorded as ADR 0002.
+- **Scores autosave; there is no submit step.** A score is stored as the judge enters it, and the judge can change it freely while scoring is open. There is no draft state, no per-judge submit, and no per-judge lock ([ADR 0003](decisions/0003-score-lifecycle.md)).
+- **The organizer closes scoring for the whole event**, which ends the judging period for every judge at once, and can reopen it. Closing is a property of the event, not of a judge ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
+
+### Still to confirm
+
+The repository provides some starting behavior but does not settle the remaining product rules:
+
+- Criteria currently expose a weight and maximum score in the event UI. The decimal rule above still has to reach the UI, and no minimum or increment is enforced there today.
 - The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. The product still needs to define when results are complete and how partial or missing judge scores affect final results.
-- Score editing, submission/locking, and finalization rules are not established by the current screens reviewed.
+- Tie behavior and display rounding on the results screen are undecided.
 
 Use the current code as evidence for existing behavior. Record any agreed policy here when it is decided; do not infer it from the old plan alone.
