@@ -1,0 +1,70 @@
+# Organizer-closed scoring
+
+- **Status:** Specified, not started. Phase 1.
+- **Date:** 2026-12-05
+- **Decided by:** [ADR 0003 — score lifecycle](../decisions/0003-score-lifecycle.md)
+- **Blocked by:** [ADR 0001 — `supabase/schema.sql` structure](../decisions/0001-schema-file-rerunnability.md), still Proposed
+
+## Summary
+
+The organizer can close scoring for an event, which ends the judging period for every judge at once, and can reopen it. While scoring is closed, judges cannot create or change scores, and the judge screen says so.
+
+## Why it is Phase 1
+
+[ADR 0003](../decisions/0003-score-lifecycle.md) settled the score lifecycle as autosave with no per-judge submit: a judge's score saves as they type it and stays editable. That leaves nothing to end the judging period, so a judge could change a score after the organizer announced a ranking. The event-level close is the piece that makes the numbers stop moving, and it is the only reason the organizer needs it in the basic workflow.
+
+This supersedes one line of an earlier deferral. `docs/tabulator-plan.md` and `docs/roadmap.md` deferred event dates, statuses and rounds as "not present in the reviewed current workflow and not needed to complete the stated Phase 1 steps," to be revisited only if the owner identified a basic-workflow requirement. The owner has now identified exactly that, for closing scoring. Event dates, rounds and a general event lifecycle stay deferred.
+
+## Behavior
+
+### Closing and reopening
+
+- The organizer — the event's owner — can close scoring for one event from that event's screen.
+- The organizer can reopen scoring for the same event. Close is not one-way: a judge reporting a typo after the close is the ordinary case, not an exception, and a close with no undo would force the organizer to work around the app.
+- Closing and reopening apply to the event as a whole. There is no per-judge close, and no per-judge submit (ADR 0003).
+- Only the event's organizer can close or reopen it. A judge cannot.
+
+### While scoring is closed
+
+- Judges cannot create a new score or change an existing one. This is enforced in the database, not only in the app.
+- The judge scoresheet shows a clear read-only state — scoring for this event has closed — rather than accepting input that will be rejected. A rejected write must never look like a save, and must never fail silently.
+- Existing scores stay readable. Closing stops writes; it does not hide or delete anything.
+- The organizer can still read the event, its scores and its results.
+
+### State to store
+
+- One piece of state on `events` says whether scoring is open or closed. The spec does not dictate its shape: a boolean, a nullable `scoring_closed_at` timestamp, or a status enum would all satisfy this.
+- A timestamp is worth preferring if it costs nothing, because it answers "when did judging end" as well as "is it closed", and it keeps the question of general event statuses out of Phase 1.
+- Default: new events are open for scoring.
+
+## Dependencies
+
+These are the reasons this spec cannot be implemented as written today.
+
+1. **It needs a schema change.** The `events` table has only `id`, `name`, `room_code` and `created_at` (`supabase/schema.sql:4-9`), plus `owner_id` added later (`supabase/schema.sql:65`). There is no status or closed-at column, so closing needs new state on `events`.
+2. **It needs an RLS change to be real.** The "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) currently lets a judge write scores for their own event with no time or status condition at all. The closed state has to be part of that policy's `using` and `with check` conditions. If closing is enforced only in the app, a closed event is a suggestion rather than a rule — anyone with the judge's session can still write scores.
+3. **Both are blocked by [ADR 0001](../decisions/0001-schema-file-rerunnability.md), which is still Proposed.** That ADR decides whether `supabase/schema.sql` stays an append-only journal, becomes idempotent, or moves to numbered migrations — and so decides where this change is written and how it is applied. Settle ADR 0001 before implementing this spec.
+
+No SQL is written here, by design. This spec describes what the schema and the policy must enforce; the statements belong with the implementation, under whichever structure ADR 0001 settles on.
+
+## Acceptance criteria
+
+- [ ] New events are open for scoring without the organizer doing anything.
+- [ ] The event's organizer can close scoring for that event from the event screen, and the screen shows whether scoring is open or closed.
+- [ ] The organizer can reopen scoring for a closed event, and judges can write scores again afterwards.
+- [ ] A judge cannot insert, update or delete a score for an event whose scoring is closed. This holds against the database directly, not only through the app's UI.
+- [ ] A judge *can* write scores for an event whose scoring is open — the new condition does not break the existing flow.
+- [ ] The judge scoresheet renders a read-only state, with an explicit message that scoring has closed, instead of editable inputs.
+- [ ] No write that the database rejects is presented to the judge as saved.
+- [ ] A judge can still read the scores they already entered for a closed event.
+- [ ] One organizer closing their event has no effect on any other event, and no effect on a single judge in isolation.
+- [ ] A judge cannot close or reopen scoring for an event.
+- [ ] The schema change lands in whatever structure ADR 0001 settles on, and `docs/product.md` records the behavior once it works.
+
+## Out of scope
+
+- General event statuses — draft, published, archived and the like.
+- Event dates, start and end times, or an automatic close by time.
+- Rounds, advancement, or any multi-round lifecycle.
+- A per-judge submit, lock or unlock. ADR 0003 rejected those.
+- Deciding when results are complete, how ties resolve, or how results are rounded. Those are open questions 3, 4 and 5 in `docs/tabulator-plan.md` §10.

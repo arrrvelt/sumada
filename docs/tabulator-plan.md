@@ -8,6 +8,7 @@ Decision labels used below:
 
 - **Confirmed** — explicitly clarified by the owner.
 - **Current implementation** — visible in the repository; it may not yet complete the intended workflow.
+- **Verified by code inspection** — confirmed by reading the source, the Supabase schema and the git history. Nobody ran the app, walked the screens on a device, or ran the test suite as part of the check, so this is not runtime verification.
 - **Owner-reported progress** — reported by the owner, not independently verified as a complete working feature.
 - **Open** — needs a product decision before it can be treated as settled behavior.
 - **Candidate** — retained as a possible later direction, not committed scope.
@@ -44,7 +45,7 @@ Event
 
 ### Roles and current workflow
 
-- **Organizer:** signs in, creates and lists events, and manages criteria, contestants, and judge invitations in the current app.
+- **Organizer:** signs in, creates and lists events, and manages criteria, contestants, and judge invitations in the current app. Closing scoring for an event is a confirmed Phase 1 addition that the current app does not have yet (§8).
 - **Judge:** joins an event using the personal join code the organizer created for them (see §6). The join flow exists; the judge scoresheet is the next Phase 1 step.
 - **Results viewer:** the organizer's results and ranking screen is planned as the last Phase 1 step.
 
@@ -67,10 +68,10 @@ The event screen collects criterion names, weights, and maximum values. It displ
 
 ### Phase 1 direction
 
-The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. The detailed rules below remain **open** until agreed and reflected in the working flow:
+The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. Two of the rules below are now settled by ADRs; the rest remain **open** until agreed and reflected in the working flow:
 
-- **Criterion scale:** the current UI has a maximum score. Decide whether minimum values, fractional increments, or other scale rules are needed for the basic workflow.
-- **Score editing and submission:** define draft, submit, revision, and whether a submitted score can be changed.
+- **Criterion scale:** the current UI has a maximum score. The owner has confirmed that **decimal scores are allowed**, not whole numbers only. Two details — how many decimal places, and what the minimum score is — are with the owner, and the full decision will be recorded as ADR 0002.
+- **Score editing and submission:** settled. Scores autosave as the judge enters them, there is no submit step, a judge may revise freely while scoring is open, and the organizer closes scoring for the whole event. See [ADR 0003](decisions/0003-score-lifecycle.md) and [the organizer-closed scoring spec](specs/organizer-closed-scoring.md).
 - **Completeness:** define when results are provisional and when the organizer can treat them as complete.
 - **Missing or partial scores:** decide whether to calculate from scores received or wait for every active judge and contestant. The utility averages the sheets it receives; that is calculation behavior, not a settled event policy.
 - **Tie handling:** confirm the intended tie-break behavior and what happens when scores remain tied. The current utility applies the optional criterion as a secondary sort value.
@@ -100,12 +101,12 @@ Revisit feasibility only after the basic online flow and the later offline phase
 
 ## 6. Security and data handling
 
-### Current evidence and owner report
+### Current evidence
 
 - Supabase authentication and event data access are present in the app.
 - **Judges join with their own personal join code, not the event room code.** Each judge row carries a unique `join_code` (`supabase/schema.sql:154`). The organizer generates it when adding a judge on the event screen (`src/app/event/[id].tsx:145`) and sees each judge's code and joined state there. The judge enters that code on the judge screen, which calls the `claim_judge` RPC (`src/app/judge.tsx:28`). That function is `security definer` and sets `judges.user_id` to the caller only when the code matches a judge that nobody has claimed yet (`supabase/schema.sql:157`), so a code works once and then belongs to that account.
-- **The event `room_code` is not part of joining.** It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`). No code path reads it to join an event or to authorize anyone. Its only current role is being shown to the organizer; whether it should have a further role is **open** and no future use has been decided.
-- The owner reports that the SQL policy was checked during Phase 1 steps 1–8. This is owner-reported progress; this plan does not claim an independent policy audit.
+- **The event `room_code` is not part of joining.** It is generated when the event is created (`src/app/create-event.tsx:21`) and displayed to the organizer in the event list (`src/app/(app)/index.tsx:49`) and on the event screen (`src/app/event/[id].tsx:178`). No code path reads it to join an event or to authorize anyone. Its only current role is being shown to the organizer. What it is for is **open**: the options are recorded in [ADR 0004](decisions/0004-event-room-code-purpose.md), **Proposed**, awaiting the owner's choice.
+- The row-level security policies in `supabase/schema.sql` were reviewed as part of the step 1–8 check described in §8 — verified by code inspection, meaning the policy statements were read. That is not a security audit: nothing was tested against a live database, and concrete access policies still need review against the finished workflow before release.
 
 ### Decisions for later review
 
@@ -145,12 +146,17 @@ Finish the basic online organizer-to-judge-to-results workflow in Sumada.
 - Weighted score and ranking utilities with tests.
 - SQLite local schema initialization.
 
-### Remaining Phase 1 work, per owner-reported progress
+### Remaining Phase 1 work
 
-- **Step 9:** complete the judge scoresheet and its score entry flow.
-- **Step 10:** complete organizer results and ranking; this is reported as the final Phase 1 step.
+- **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) — but no scoresheet screen exists; `src/app/judge.tsx:51-53` is still the placeholder. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
+- **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps.
+- **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, so it is gated on [ADR 0001](decisions/0001-schema-file-rerunnability.md). This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
 
-Steps 1–8, including the Expo SDK 58 upgrade and SQL policy review, are reported complete by the owner. Verify completed behavior in the repository and app; this plan records the report without treating it as independent verification.
+### Verification of steps 1–8
+
+Steps 1–8, including the Expo SDK 58 upgrade and the SQL policy review, are **verified by code inspection**. They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history. What was read: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade.
+
+Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so none of these steps is verified at runtime. Confirm the flows on a device before treating Phase 1 as proven.
 
 ### Out of Phase 1
 
@@ -168,7 +174,7 @@ The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data set
 | Phase | Goal | Scope and status |
 |---|---|---|
 | 0. Foundations | Establish the app and data foundation. | Complete: the Expo app with Expo Router, the Supabase project for authentication and event data, and local SQLite initialization. Not covered by the step numbering. |
-| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress. Steps 1–8 — the organizer and judge screens, the Expo SDK 58 upgrade, and the SQL policy review — are owner-reported complete. Remaining: judge scoresheet (step 9), then organizer results and ranking (step 10). |
+| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress. Steps 1–8 — the organizer and judge screens, the Expo SDK 58 upgrade, and the SQL policy review — are complete, verified by code inspection and not yet at runtime (§8). Remaining: judge scoresheet (step 9), organizer results and ranking (step 10), and organizer-closed scoring. |
 | 2. Offline and readiness | Prove offline scoring/sync and complete pre-launch hardening. | Later phase; design details remain open until Phase 1 is proven. |
 | 3. Local network | Support scoring on a local network without internet, if still needed. | Candidate; revisit after online and offline workflows work. |
 | 4. Contest formats and presentation | Add selected formats and event presentation features. | Candidate: rounds, alternative scoring, exports, leaderboard or announcement views, dark mode, accessibility and localization work. |
@@ -188,18 +194,28 @@ The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data set
 6. **Current join flow:** organizer authentication and judge code joining remain the starting point.
 7. **Learning goal:** learning the selected tools matters alongside shipping the product.
 
-### Open for the Phase 1 scoring flow
+### Settled for the Phase 1 scoring flow
 
-1. What minimum and increment rules, if any, should criteria support?
-2. What is the score draft/submission/revision lifecycle?
+Questions 1 and 2 of the original list are no longer open; they are decided in ADRs.
+
+1. **Criterion scale** — the owner has chosen **decimal scores**, not whole numbers only. How many decimal places, and what the minimum score is, are with the owner; the complete decision is being recorded as ADR 0002, which will replace this entry.
+2. **Score lifecycle** — [ADR 0003](decisions/0003-score-lifecycle.md), **Accepted**: scores autosave, there is no submit step, a judge may revise while scoring is open, and the organizer closes scoring for the whole event. The close is specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md).
+
+### Still open for the Phase 1 scoring flow
+
+Numbering is kept from the original list, so these three questions keep the numbers they have always had.
+
 3. When are results complete, and how should missing or partial scores affect rankings?
 4. What tie behavior should the organizer results screen show?
 5. How should results be rounded for display?
 
-These questions do not prevent the current documented direction. Resolve them when the relevant Phase 1 behavior is designed; record the answer here and update the product and roadmap summaries as needed.
+These questions do not prevent the current documented direction. Resolve them when the relevant Phase 1 behavior is designed; record the answer in an ADR, point to it here, and update the product and roadmap summaries as needed.
 
 ### Open technical decisions
 
 Architecture decisions are recorded as ADRs in `docs/decisions/`. Anything with **Status: Proposed** is not settled; do not build on it.
 
-1. [How `supabase/schema.sql` should be structured](decisions/0001-schema-file-rerunnability.md) — whether it stays an append-only journal, becomes idempotent, moves to numbered migrations, or is rewritten as a current-state schema. **Proposed**; awaiting the owner's choice.
+1. [How `supabase/schema.sql` should be structured](decisions/0001-schema-file-rerunnability.md) — whether it stays an append-only journal, becomes idempotent, moves to numbered migrations, or is rewritten as a current-state schema. **Proposed**; awaiting the owner's choice. Both schema changes Phase 1 now needs — the judge scoresheet's and organizer-closed scoring's — wait on this.
+2. [What the event room code is for](decisions/0004-event-room-code-purpose.md) — keep it as an organizer-facing label, stop displaying it, remove it, or give it a real job later. **Proposed**; awaiting the owner's choice. Only removal needs a schema change, so only removal is gated on ADR 0001.
+
+Accepted decisions so far: [ADR 0003](decisions/0003-score-lifecycle.md), the score lifecycle.
