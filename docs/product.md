@@ -23,14 +23,14 @@ Repository evidence:
 - Supabase authentication and event-related data access.
 - Organizer event listing and creation.
 - Event screen UI and Supabase calls for criteria, contestants, judges, and judge join codes.
-- Judge code joining; the current judge screen identifies the scoresheet as a future step.
+- Judge code joining, after which the judge screen lists the contestants of their event, read from Supabase. No score entry exists yet.
 - Pure TypeScript weighted score, contestant average, and ranking utilities, with tests.
 - `expo-sqlite` initializes local tables, including a scores table. The schema alone does not establish a working score-entry flow or offline synchronization.
 
 Phase 1 progress:
 
 - **Steps 1–8 are complete, verified by code inspection.** They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade. Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so nothing here is verified at runtime.
-- **Step 9, the judge scoresheet, is incomplete.** Its database policy portion is done (`supabase/schema.sql:272-294`), but no scoresheet screen exists — `src/app/judge.tsx:51-53` is still the placeholder that tells the judge their scoresheet comes in the next step.
+- **Step 9, the judge scoresheet, is partly done.** Its database policy portion is done (`supabase/schema.sql:272-294`), and a joined judge now sees the contestants of their event instead of a placeholder (`src/app/judge.tsx`). Score entry — the inputs that write `scores` rows — has not started.
 - **Step 10, organizer results and ranking, is the final Phase 1 step** and has not started.
 - **Organizer-closed scoring** was added as a Phase 1 requirement and is specified but not started ([spec](specs/organizer-closed-scoring.md)).
 

@@ -11,7 +11,7 @@ This roadmap reflects the owner's latest clarification and the current repositor
 **Progress:**
 
 - Steps 1–8 complete, including the Expo SDK 58 upgrade and SQL policy review. **Verified by code inspection** — checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history.
-- Step 9, judge scoresheet, incomplete. Its database policy portion is done (`supabase/schema.sql:272-294`); no scoresheet screen exists yet (`src/app/judge.tsx:51-53` is the placeholder).
+- Step 9, judge scoresheet, partly done. Its database policy portion is done (`supabase/schema.sql:272-294`), and a joined judge sees the contestants of their event (`src/app/judge.tsx`); score entry has not started.
 - Step 10, organizer results and ranking, is the final Phase 1 step and has not started.
 - Organizer-closed scoring, added by the owner as a basic-workflow requirement, is specified and not started ([spec](specs/organizer-closed-scoring.md)).
 
