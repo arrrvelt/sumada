@@ -12,8 +12,8 @@ This roadmap reflects the owner's latest clarification and the current repositor
 
 - Steps 1–8 complete, including the Expo SDK 58 upgrade and SQL policy review. **Verified by code inspection** — checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history.
 - Step 9, judge scoresheet, done in code. Its database policy portion is done (`supabase/migrations/0001_initial_schema.sql:272-294`), a joined judge sees the contestants of their event (`src/app/judge.tsx`), and tapping one opens a scoresheet that validates and autosaves a score per criterion (`src/app/judge/[contestantId].tsx`). Not yet walked on a device.
-- Step 10, organizer results and ranking, is the final Phase 1 step and has not started.
-- Organizer-closed scoring, added by the owner as a basic-workflow requirement, is specified and not started ([spec](specs/organizer-closed-scoring.md)).
+- Organizer-closed scoring, added by the owner as a basic-workflow requirement, is done in code and no longer remaining ([spec](specs/organizer-closed-scoring.md)). The column and the scores policies are in `supabase/migrations/0002_add_events_scoring_closed.sql`, the organizer closes and reopens from the event screen (`src/app/event/[id].tsx`), and the judge scoresheet renders a read-only state when scoring has closed (`src/app/judge/[contestantId].tsx`). The database rule is verified by `supabase/tests/0002_scoring_closed.sql`; not yet walked on a device.
+- Step 10, organizer results and ranking, is the last remaining Phase 1 step and has not started.
 
 The steps 1–8 check was code inspection only: nobody ran the app, walked the screens on a device, or ran the test suite. Confirm the flows against working app behavior before treating Phase 1 as proven.
 
@@ -39,7 +39,7 @@ Decided since:
 Other earlier questions are resolved or deferred by the current direction:
 
 - **Organizer authentication and judge join codes:** these are already represented in the current app and remain the Phase 1 starting point; no need to reopen unless implementation reveals a problem.
-- **Closing scoring is now Phase 1.** The owner identified it as a basic-workflow requirement, so the deferral below no longer covers it; see the [spec](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy, which land together in one new numbered migration now that [ADR 0001](decisions/0001-schema-file-rerunnability.md) is Accepted.
+- **Closing scoring is now Phase 1, and it is built.** The owner identified it as a basic-workflow requirement, so the deferral below no longer covers it; see the [spec](specs/organizer-closed-scoring.md). The new column on `events` and the conditions on the scores policies landed together in `supabase/migrations/0002_add_events_scoring_closed.sql`, the one new numbered migration [ADR 0001](decisions/0001-schema-file-rerunnability.md) calls for.
 - **Event dates, general statuses, and rounds:** still deferred. They are not present in the reviewed current workflow and are not needed to complete the stated Phase 1 steps. Closing scoring is the single exception above, and it is not a reason to build a general event lifecycle.
 - **Release/pilot expectations:** not required to finish the stated Phase 1 screens. Pre-launch hardening is explicitly later work.
 - **Offline sync:** explicitly later-phase work, after proving the basic online workflow.

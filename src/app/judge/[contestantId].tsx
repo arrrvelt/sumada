@@ -13,6 +13,12 @@ import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { parseScoreInput } from "@/lib/score-input";
+import {
+  canWriteScores,
+  ScoringWindow,
+  scoringWindowOf,
+  UNKNOWN_SCORING_WINDOW,
+} from "@/lib/scoring-window";
 import { supabase } from "@/lib/supabase";
 
 type CriterionRow = { id: string; name: string; weight: number; max: number };
@@ -39,13 +45,18 @@ export default function ScoresheetScreen() {
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [scoring, setScoring] = useState<ScoringWindow>(UNKNOWN_SCORING_WINDOW);
   const theme = useTheme();
 
   const judgeId = useRef<string | null>(null);
+  const eventId = useRef<string | null>(null);
   const pending = useRef<Record<string, PendingWrite>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   // One write at a time per criterion, so two quick edits cannot land out of order.
   const writes = useRef<Record<string, Promise<void>>>({});
+  // The writing paths run outside React's render, so they read the close state
+  // from a ref rather than from the state the screen renders.
+  const scoringRef = useRef<ScoringWindow>(UNKNOWN_SCORING_WINDOW);
 
   const setSaveState = useCallback((criterionId: string, state: SaveState) => {
     setSaveStates((previous) => ({ ...previous, [criterionId]: state }));
@@ -59,10 +70,91 @@ export default function ScoresheetScreen() {
     });
   }, []);
 
+  const discardPending = useCallback(() => {
+    for (const criterionId of Object.keys(timers.current)) {
+      clearTimeout(timers.current[criterionId]);
+      delete timers.current[criterionId];
+    }
+    for (const criterionId of Object.keys(pending.current)) {
+      delete pending.current[criterionId];
+    }
+  }, []);
+
+  const loadStoredScores = useCallback(
+    async (judge: string) => {
+      const { data, error } = await supabase
+        .from("scores")
+        .select("criterion_id, score")
+        .eq("judge_id", judge)
+        .eq("contestant_id", contestantId);
+      if (error) {
+        return { entered: null, error: error.message };
+      }
+      const entered: Record<string, string> = {};
+      for (const row of data ?? []) {
+        entered[row.criterion_id] = String(row.score);
+      }
+      return { entered, error: null };
+    },
+    [contestantId],
+  );
+
+  // Re-reads whether the organizer has closed scoring. Closing is enforced by
+  // the database, so this is how the screen learns that an attempted write was
+  // refused for that reason rather than for a bad one.
+  const refreshScoring = useCallback(async (): Promise<ScoringWindow> => {
+    const event = eventId.current;
+    const judge = judgeId.current;
+    if (!event) {
+      return scoringRef.current;
+    }
+
+    const { data, error } = await supabase
+      .from("events")
+      .select("scoring_closed_at")
+      .eq("id", event)
+      .maybeSingle();
+    if (error || !data) {
+      return scoringRef.current;
+    }
+
+    const next = scoringWindowOf(data.scoring_closed_at);
+    scoringRef.current = next;
+    setScoring(next);
+    if (canWriteScores(next)) {
+      return next;
+    }
+
+    // Nothing queued may be written now, and the boxes have to show what is
+    // stored rather than what the judge had typed but never saved.
+    discardPending();
+    setSaveStates({});
+    if (judge) {
+      const stored = await loadStoredScores(judge);
+      if (stored.entered) {
+        setInputs(stored.entered);
+      }
+    }
+    return next;
+  }, [discardPending, loadStoredScores]);
+
+  const reportFailure = useCallback(
+    async (criterion: CriterionRow, reason: string) => {
+      // A close is the one failure the judge cannot act on, so the screen
+      // switches to its read-only state instead of asking for the score again.
+      if (!canWriteScores(await refreshScoring())) {
+        return;
+      }
+      setSaveState(criterion.id, { kind: "failed", reason });
+      Alert.alert(`${criterion.name} was not saved`, reason);
+    },
+    [refreshScoring, setSaveState],
+  );
+
   const save = useCallback(
     async ({ criterion, score }: PendingWrite) => {
-      const id = judgeId.current;
-      if (!id) {
+      const judge = judgeId.current;
+      if (!judge) {
         setSaveState(criterion.id, {
           kind: "failed",
           reason: "Your judge info has not loaded.",
@@ -70,37 +162,54 @@ export default function ScoresheetScreen() {
         return;
       }
 
-      const { error } =
-        score === null
-          ? await supabase
-              .from("scores")
-              .delete()
-              .eq("judge_id", id)
-              .eq("contestant_id", contestantId)
-              .eq("criterion_id", criterion.id)
-          : await supabase.from("scores").upsert(
-              {
-                judge_id: id,
-                contestant_id: contestantId,
-                criterion_id: criterion.id,
-                score,
-              },
-              { onConflict: "judge_id,contestant_id,criterion_id" },
-            );
-
-      if (error) {
-        setSaveState(criterion.id, { kind: "failed", reason: error.message });
-        Alert.alert(`${criterion.name} was not saved`, error.message);
+      // A write the database is already known to refuse is never attempted, so
+      // a score entered just before a close cannot land after it.
+      if (!canWriteScores(scoringRef.current)) {
         return;
       }
 
       if (score === null) {
+        const { data, error } = await supabase
+          .from("scores")
+          .delete()
+          .eq("judge_id", judge)
+          .eq("contestant_id", contestantId)
+          .eq("criterion_id", criterion.id)
+          .select("criterion_id");
+
+        if (error) {
+          await reportFailure(criterion, error.message);
+          return;
+        }
+        // Deleting nothing is either a box that was never scored or a close the
+        // database refused silently, so confirm which before saying it is gone.
+        if (
+          (data ?? []).length === 0 &&
+          !canWriteScores(await refreshScoring())
+        ) {
+          return;
+        }
         clearSaveState(criterion.id);
-      } else {
-        setSaveState(criterion.id, { kind: "saved" });
+        return;
       }
+
+      const { error } = await supabase.from("scores").upsert(
+        {
+          judge_id: judge,
+          contestant_id: contestantId,
+          criterion_id: criterion.id,
+          score,
+        },
+        { onConflict: "judge_id,contestant_id,criterion_id" },
+      );
+
+      if (error) {
+        await reportFailure(criterion, error.message);
+        return;
+      }
+      setSaveState(criterion.id, { kind: "saved" });
     },
-    [contestantId, setSaveState, clearSaveState],
+    [contestantId, setSaveState, clearSaveState, refreshScoring, reportFailure],
   );
 
   const flush = useCallback(
@@ -173,58 +282,77 @@ export default function ScoresheetScreen() {
         return;
       }
       judgeId.current = judge.id;
+      eventId.current = judge.event_id;
 
-      const [contestant, eventCriteria, existingScores] = await Promise.all([
-        supabase
-          .from("contestants")
-          .select("name")
-          .eq("id", contestantId)
-          .maybeSingle(),
-        supabase
-          .from("criteria")
-          .select("id, name, weight, max")
-          .eq("event_id", judge.event_id)
-          .order("name"),
-        supabase
-          .from("scores")
-          .select("criterion_id, score")
-          .eq("judge_id", judge.id)
-          .eq("contestant_id", contestantId),
-      ]);
+      const [contestant, event, eventCriteria, existingScores] =
+        await Promise.all([
+          supabase
+            .from("contestants")
+            .select("name")
+            .eq("id", contestantId)
+            .maybeSingle(),
+          supabase
+            .from("events")
+            .select("scoring_closed_at")
+            .eq("id", judge.event_id)
+            .maybeSingle(),
+          supabase
+            .from("criteria")
+            .select("id, name, weight, max")
+            .eq("event_id", judge.event_id)
+            .order("name"),
+          loadStoredScores(judge.id),
+        ]);
 
       const error =
         contestant.error?.message ??
+        event.error?.message ??
         eventCriteria.error?.message ??
-        existingScores.error?.message;
+        existingScores.error;
       if (error) {
         setLoadError(error);
         Alert.alert("Could not load the scoresheet", error);
         return;
       }
 
+      // The close state is set in the same commit as the criteria, so the
+      // read-only state renders before any input could be offered.
+      const loaded = scoringWindowOf(event.data?.scoring_closed_at);
+      scoringRef.current = loaded;
+      setScoring(loaded);
       setContestantName(contestant.data?.name ?? "");
       setCriteria(eventCriteria.data ?? []);
 
-      const entered: Record<string, string> = {};
-      for (const row of existingScores.data ?? []) {
-        entered[row.criterion_id] = String(row.score);
-      }
-      // Anything the judge managed to type while this loaded wins.
-      setInputs((previous) => ({ ...entered, ...previous }));
+      const entered = existingScores.entered ?? {};
+      setInputs((previous) =>
+        // Anything the judge managed to type while this loaded wins — unless
+        // scoring is closed, where only what is stored may be shown.
+        canWriteScores(loaded) ? { ...entered, ...previous } : entered,
+      );
     }
 
     load();
-  }, [contestantId]);
+  }, [contestantId, loadStoredScores]);
+
+  const editable = canWriteScores(scoring);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: contestantName || "Scoresheet" }} />
       <ThemedText type="subtitle">{contestantName}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Scores save as you enter them. Each one runs from 0 to the criterion
-        maximum, with one decimal place at most. Clear a box to take a score
-        back.
-      </ThemedText>
+      {scoring.kind === "closed" ? (
+        <ThemedText type="smallBold">
+          Scoring for this event has closed. You can still see the scores you
+          entered, but they can no longer be changed.
+        </ThemedText>
+      ) : null}
+      {editable ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Scores save as you enter them. Each one runs from 0 to the criterion
+          maximum, with one decimal place at most. Clear a box to take a score
+          back.
+        </ThemedText>
+      ) : null}
 
       {loadError ? (
         <ThemedText type="smallBold">
@@ -249,30 +377,38 @@ export default function ScoresheetScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               {criterion.weight}% of the total, out of {criterion.max}
             </ThemedText>
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  color: theme.text,
-                  backgroundColor: theme.background,
-                  borderColor: theme.backgroundSelected,
-                },
-              ]}
-              keyboardType="decimal-pad"
-              placeholder={`0 to ${criterion.max}`}
-              placeholderTextColor={theme.textSecondary}
-              value={inputs[criterion.id] ?? ""}
-              onChangeText={(text) => handleChange(criterion, text)}
-              onEndEditing={() => flush(criterion.id)}
-            />
-            {message ? (
-              <ThemedText
-                type={isProblem ? "smallBold" : "small"}
-                themeColor={isProblem ? "text" : "textSecondary"}
-              >
-                {message}
+            {editable ? (
+              <>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      color: theme.text,
+                      backgroundColor: theme.background,
+                      borderColor: theme.backgroundSelected,
+                    },
+                  ]}
+                  keyboardType="decimal-pad"
+                  placeholder={`0 to ${criterion.max}`}
+                  placeholderTextColor={theme.textSecondary}
+                  value={inputs[criterion.id] ?? ""}
+                  onChangeText={(text) => handleChange(criterion, text)}
+                  onEndEditing={() => flush(criterion.id)}
+                />
+                {message ? (
+                  <ThemedText
+                    type={isProblem ? "smallBold" : "small"}
+                    themeColor={isProblem ? "text" : "textSecondary"}
+                  >
+                    {message}
+                  </ThemedText>
+                ) : null}
+              </>
+            ) : (
+              <ThemedText style={styles.readOnlyScore}>
+                {inputs[criterion.id] ?? "Not scored"}
               </ThemedText>
-            ) : null}
+            )}
           </View>
         );
       })}
@@ -316,4 +452,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     fontSize: 20,
   },
+  // Matches the size of the box it replaces once scoring has closed.
+  readOnlyScore: { fontSize: 20, lineHeight: 28 },
 });
