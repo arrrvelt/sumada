@@ -18,7 +18,6 @@ type JudgeRow = {
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [eventName, setEventName] = useState("");
-  const [roomCode, setRoomCode] = useState("");
   const [contestants, setContestants] = useState<ContestantRow[]>([]);
   const [newContestant, setNewContestant] = useState("");
   const [criteria, setCriteria] = useState<CriterionRow[]>([]);
@@ -36,7 +35,7 @@ export default function EventScreen() {
   async function loadEvent() {
     const { data, error } = await supabase
       .from("events")
-      .select("name, room_code")
+      .select("name")
       .eq("id", id)
       .single();
     if (error) {
@@ -44,7 +43,6 @@ export default function EventScreen() {
       return;
     }
     setEventName(data.name);
-    setRoomCode(data.room_code);
   }
 
   async function loadContestants() {
@@ -175,7 +173,6 @@ export default function EventScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: eventName }} />
-      <ThemedText type="small">Room Code: {roomCode}</ThemedText>
       <ThemedText type="subtitle">Criteria</ThemedText>
       {criteria.map((c) => (
         <ThemedText key={c.id}>

@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemedText } from "@/components/themed-text";
 import { supabase } from "@/lib/supabase";
 
-type EventRow = { id: string; name: string; room_code: string };
+type EventRow = { id: string; name: string };
 
 export default function EventsScreen() {
   const [events, setEvents] = useState<EventRow[]>([]);
@@ -15,7 +15,7 @@ export default function EventsScreen() {
     useCallback(() => {
       supabase
         .from("events")
-        .select("id, name, room_code")
+        .select("id, name")
         .order("created_at", { ascending: false })
         .then(({ data, error }) => {
           if (error) {
@@ -46,7 +46,6 @@ export default function EventsScreen() {
             }
           >
             <ThemedText type="subtitle">{item.name}</ThemedText>
-            <ThemedText type="small">Room code: {item.room_code}</ThemedText>
           </Pressable>
         )}
         ListEmptyComponent={
