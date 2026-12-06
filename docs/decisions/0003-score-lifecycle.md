@@ -7,7 +7,7 @@
 
 ## Context
 
-Phase 1 step 9 is the judge scoresheet. Its database half already exists — the `scores` table, and the "Judges manage their own scores" policy at `supabase/schema.sql:272-294`, which lets a judge insert, update and delete scores for contestants and criteria in their own event. That policy carries no draft/submitted distinction and no time or status condition. The screen half does not exist yet; `src/app/judge.tsx:51-53` still tells the judge "Your scoresheet comes in the next step."
+Phase 1 step 9 is the judge scoresheet. Its database half already exists — the `scores` table, and the "Judges manage their own scores" policy at `supabase/migrations/0001_initial_schema.sql:272-294`, which lets a judge insert, update and delete scores for contestants and criteria in their own event. That policy carries no draft/submitted distinction and no time or status condition. The screen half does not exist yet; `src/app/judge.tsx:51-53` still tells the judge "Your scoresheet comes in the next step."
 
 So the lifecycle has to be settled before the screen is written. Does a judge keep a draft and then submit it? Can a submitted sheet still be changed? What ends the judging period, and who ends it?
 

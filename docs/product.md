@@ -30,7 +30,7 @@ Repository evidence:
 Phase 1 progress:
 
 - **Steps 1–8 are complete, verified by code inspection.** They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade. Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so nothing here is verified at runtime.
-- **Step 9, the judge scoresheet, is partly done.** Its database policy portion is done (`supabase/schema.sql:272-294`), and a joined judge now sees the contestants of their event instead of a placeholder (`src/app/judge.tsx`). Score entry — the inputs that write `scores` rows — has not started.
+- **Step 9, the judge scoresheet, is partly done.** Its database policy portion is done (`supabase/migrations/0001_initial_schema.sql:272-294`), and a joined judge now sees the contestants of their event instead of a placeholder (`src/app/judge.tsx`). Score entry — the inputs that write `scores` rows — has not started.
 - **Step 10, organizer results and ranking, is the final Phase 1 step** and has not started.
 - **Organizer-closed scoring** was added as a Phase 1 requirement and is specified but not started ([spec](specs/organizer-closed-scoring.md)).
 
@@ -53,7 +53,7 @@ These are decided by the owner and recorded as ADRs. They are not implemented ye
 
 The repository provides some starting behavior but does not settle the remaining product rules:
 
-- Criteria currently expose a weight and maximum score in the event UI. The agreed scale above is not enforced anywhere in the code yet: `scores.score` is an unconstrained `numeric` (`supabase/schema.sql:51-58`), there is no scoresheet screen to validate input, and the event UI only requires a criterion maximum above 0.
+- Criteria currently expose a weight and maximum score in the event UI. The agreed scale above is not enforced anywhere in the code yet: `scores.score` is an unconstrained `numeric` (`supabase/migrations/0001_initial_schema.sql:51-58`), there is no scoresheet screen to validate input, and the event UI only requires a criterion maximum above 0.
 - The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. The product still needs to define when results are complete and how partial or missing judge scores affect final results — and that definition has to be based on which score rows exist, not on score values, because 0 is a legal score.
 - Tie behavior and display rounding on the results screen are undecided.
 

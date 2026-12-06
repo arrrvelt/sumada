@@ -1,4 +1,4 @@
-# 0001. Should `supabase/schema.sql` be safely rerunnable?
+# 0001. Should `supabase/migrations/0001_initial_schema.sql` be safely rerunnable?
 
 - **Status:** Accepted
 - **Date:** 2026-12-05
@@ -7,9 +7,9 @@
 
 ## Context
 
-`supabase/schema.sql` is written as an append-only chronological journal rather than a description of the schema's current state:
+`supabase/migrations/0001_initial_schema.sql` is written as an append-only chronological journal rather than a description of the schema's current state:
 
-- Tables are created without guards — `create table events (...)` and the four others at `supabase/schema.sql:4,16,29,40,51`.
+- Tables are created without guards — `create table events (...)` and the four others at `supabase/migrations/0001_initial_schema.sql:4,16,29,40,51`.
 - Columns are added by later blocks instead of in the original `create table`: `events.owner_id` at `:65`, and `judges.join_code` plus `judges.user_id` at `:153`.
 - Policies are dropped and recreated without `if exists`: `drop policy "Judges read the event they judge" on events;` at `:248` and `drop policy "Judges manage their own scores" on scores;` at `:270`.
 
@@ -82,15 +82,17 @@ If the owner later adopts `supabase migration new`, that command generates a tim
 
 ## Consequences
 
-1. **The two Phase 1 schema changes that were waiting on this are unblocked.** The new state on `events` for organizer-closed scoring, and the matching condition on the "Judges manage their own scores" policy (`supabase/schema.sql:272-294`), can now be written. Both land together in one new numbered migration, not as an edit to the initial file. [The organizer-closed scoring spec](../specs/organizer-closed-scoring.md) records that this gate is cleared.
+1. **The two Phase 1 schema changes that were waiting on this are unblocked.** The new state on `events` for organizer-closed scoring, and the matching condition on the "Judges manage their own scores" policy (`supabase/migrations/0001_initial_schema.sql:272-294`), can now be written. Both land together in one new numbered migration, not as an edit to the initial file. [The organizer-closed scoring spec](../specs/organizer-closed-scoring.md) records that this gate is cleared.
 
 2. **Performing the move is separate build work, not part of this ADR.** No file is moved by this decision. The follow-up that does it should expect to update documentation as well as the repository:
 
    - Every document that names `supabase/schema.sql` by path needs the new path: `docs/tabulator-plan.md`, `docs/product.md`, `docs/roadmap.md`, `docs/specs/organizer-closed-scoring.md`, and ADRs 0001 through 0004 — including this one.
-   - **Line-number citations throughout the docs will shift**, because the content moves into a file of the same length but under a different name, and later migrations will no longer extend it. Citations like `supabase/schema.sql:272-294` stay valid as line numbers within the moved file, but any citation written after a later migration lands must point at the right file. Treat the citation sweep as part of the move, not as a cleanup for later.
+   - **Line-number citations throughout the docs will shift**, because the content moves into a file of the same length but under a different name, and later migrations will no longer extend it. Citations like `supabase/migrations/0001_initial_schema.sql:272-294` stay valid as line numbers within the moved file, but any citation written after a later migration lands must point at the right file. Treat the citation sweep as part of the move, not as a cleanup for later.
 
 3. **"Re-apply the schema" still is not a step, and that is fine.** The cheap route does not make the initial file idempotent, so re-running it against an existing database still fails on the first `create table`. What it fixes is the growth: from here, applying new changes means applying the new migrations, which is what the Supabase CLI does.
 
 4. **Reading the current schema still means replaying files**, until someone generates a dump. That is the deferred half of option 3, accepted deliberately: it costs nothing to defer and nothing to do later.
 
 5. **This ADR changes no SQL and moves no file.**
+
+6. **The move has since been performed (BELL-13).** The file now lives at `supabase/migrations/0001_initial_schema.sql`, moved with `git mv` and byte-for-byte unchanged, and the paths cited across the docs point at it.
