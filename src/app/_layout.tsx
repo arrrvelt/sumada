@@ -61,6 +61,10 @@ function RootNavigator() {
       {/* judges */}
       <Stack.Protected guard={isJudge}>
         <Stack.Screen name="judge" />
+        <Stack.Screen
+          name="judge/[contestantId]"
+          options={{ headerShown: true, title: "Scoresheet" }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={!session}>

@@ -11,9 +11,9 @@ The immediate goal is a basic, working online Phase 1. Offline sync and broader 
 ## Users and workflow
 
 - **Organizer:** creates an event, configures criteria, contestants, and judge invitations, then reviews results. Planned for Phase 1: the organizer also closes scoring for the event when judging is over, and can reopen it ([spec](specs/organizer-closed-scoring.md)).
-- **Judge:** joins an event with their personal join code and scores contestants. Planned scoring behavior is autosave with no submit step ([ADR 0003](decisions/0003-score-lifecycle.md)).
+- **Judge:** joins an event with their personal join code and scores contestants. Scoring is autosave with no submit step ([ADR 0003](decisions/0003-score-lifecycle.md)).
 
-The judge scoresheet and organizer results screen are still being built. Do not describe the complete workflow as implemented until those screens and their data flows are in place.
+The organizer results screen is still being built. Do not describe the complete workflow as implemented until that screen and its data flow are in place.
 
 ## Current implementation
 
@@ -23,14 +23,15 @@ Repository evidence:
 - Supabase authentication and event-related data access.
 - Organizer event listing and creation.
 - Event screen UI and Supabase calls for criteria, contestants, judges, and judge join codes.
-- Judge code joining, after which the judge screen lists the contestants of their event, read from Supabase. No score entry exists yet.
+- Judge code joining, after which the judge screen lists the contestants of their event, read from Supabase.
+- A judge scoresheet per contestant (`src/app/judge/[contestantId].tsx`): it lists the event's criteria with their weight and maximum, loads the judge's existing scores, and writes each score to Supabase as it is entered — upserting on the judge, contestant and criterion triple, deleting the row when a box is cleared, and telling the judge when input is rejected or a write fails. Input validation is a pure function in `src/lib/score-input.ts`, with tests.
 - Pure TypeScript weighted score, contestant average, and ranking utilities, with tests.
 - `expo-sqlite` initializes local tables, including a scores table. The schema alone does not establish a working score-entry flow or offline synchronization.
 
 Phase 1 progress:
 
 - **Steps 1–8 are complete, verified by code inspection.** They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade. Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so nothing here is verified at runtime.
-- **Step 9, the judge scoresheet, is partly done.** Its database policy portion is done (`supabase/migrations/0001_initial_schema.sql:272-294`), and a joined judge now sees the contestants of their event instead of a placeholder (`src/app/judge.tsx`). Score entry — the inputs that write `scores` rows — has not started.
+- **Step 9, the judge scoresheet, is done in code.** Its database policy portion is done (`supabase/migrations/0001_initial_schema.sql:272-294`), a joined judge sees the contestants of their event (`src/app/judge.tsx`), and tapping one opens a scoresheet that validates and autosaves a score per criterion (`src/app/judge/[contestantId].tsx`). The lint, typecheck and test suites pass; nobody has walked the screen on a device yet.
 - **Step 10, organizer results and ranking, is the final Phase 1 step** and has not started.
 - **Organizer-closed scoring** was added as a Phase 1 requirement and is specified but not started ([spec](specs/organizer-closed-scoring.md)).
 
@@ -42,7 +43,7 @@ Use SQLite through `expo-sqlite` for local persistence. Supabase remains the cur
 
 ### Agreed scoring rules
 
-These are decided by the owner and recorded as ADRs. They are not implemented yet — the scoresheet screen that would honor them does not exist.
+These are decided by the owner and recorded as ADRs. The scale and the autosave lifecycle are now honored by the judge scoresheet; closing scoring is not built.
 
 - **A score runs from 0 to the criterion's maximum, with one decimal place.** Each criterion carries its own maximum, set by the organizer. A judge may enter one decimal place — `8.5` — and decimals are optional, so `8` is valid too. Two or more decimal places are not part of the scale ([ADR 0002](decisions/0002-criterion-scale.md)).
 - **A score of 0 is legal, so a zero is not a marker for "not scored."** Because the minimum is 0, a deliberate zero and an unentered score contribute the same amount to a weighted total. The distinction lives in the `scores` rows — an unentered score has no row — so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0 ([ADR 0002](decisions/0002-criterion-scale.md)).
@@ -53,7 +54,7 @@ These are decided by the owner and recorded as ADRs. They are not implemented ye
 
 The repository provides some starting behavior but does not settle the remaining product rules:
 
-- Criteria currently expose a weight and maximum score in the event UI. The agreed scale above is not enforced anywhere in the code yet: `scores.score` is an unconstrained `numeric` (`supabase/migrations/0001_initial_schema.sql:51-58`), there is no scoresheet screen to validate input, and the event UI only requires a criterion maximum above 0.
+- Criteria currently expose a weight and maximum score in the event UI. The agreed scale is enforced in the app, at the one place scores are written (`src/lib/score-input.ts`, used by the judge scoresheet), but not in the database: `scores.score` is still an unconstrained `numeric` (`supabase/migrations/0001_initial_schema.sql:51-58`), so a client that bypassed the screen could store any value. The event UI only requires a criterion maximum above 0.
 - The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. The product still needs to define when results are complete and how partial or missing judge scores affect final results — and that definition has to be based on which score rows exist, not on score values, because 0 is a legal score.
 - Tie behavior and display rounding on the results screen are undecided.
 

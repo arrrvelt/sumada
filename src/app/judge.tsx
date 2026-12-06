@@ -1,12 +1,12 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Alert,
   Button,
   FlatList,
+  Pressable,
   StyleSheet,
   TextInput,
-  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -95,14 +95,24 @@ export default function JudgeScreen() {
             data={contestants}
             keyExtractor={(contestant) => contestant.id}
             renderItem={({ item }) => (
-              <View
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.contestant,
-                  { backgroundColor: theme.backgroundElement },
+                  {
+                    backgroundColor: pressed
+                      ? theme.backgroundSelected
+                      : theme.backgroundElement,
+                  },
                 ]}
+                onPress={() =>
+                  router.push({
+                    pathname: "/judge/[contestantId]",
+                    params: { contestantId: item.id },
+                  })
+                }
               >
                 <ThemedText>{item.name}</ThemedText>
-              </View>
+              </Pressable>
             )}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary">
