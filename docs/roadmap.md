@@ -11,7 +11,7 @@ This roadmap reflects the owner's latest clarification and the current repositor
 **Progress:**
 
 - Steps 1–8 complete, including the Expo SDK 58 upgrade and SQL policy review. **Verified by code inspection** — checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history.
-- Step 9, judge scoresheet, partly done. Its database policy portion is done (`supabase/schema.sql:272-294`), and a joined judge sees the contestants of their event (`src/app/judge.tsx`); score entry has not started.
+- Step 9, judge scoresheet, partly done. Its database policy portion is done (`supabase/migrations/0001_initial_schema.sql:272-294`), and a joined judge sees the contestants of their event (`src/app/judge.tsx`); score entry has not started.
 - Step 10, organizer results and ranking, is the final Phase 1 step and has not started.
 - Organizer-closed scoring, added by the owner as a basic-workflow requirement, is specified and not started ([spec](specs/organizer-closed-scoring.md)).
 
@@ -33,7 +33,7 @@ Decided since:
 
 - **Scoring lifecycle:** settled — autosave, no submit step, judges may revise while scoring is open, and the organizer closes scoring for the event ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
 - **Criterion scale:** settled — a score runs from 0 to the criterion's configured maximum, with one decimal place allowed ([ADR 0002](decisions/0002-criterion-scale.md)).
-- **Schema file structure:** settled — `supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration ([ADR 0001](decisions/0001-schema-file-rerunnability.md)). Performing the move is build work that has not happened yet.
+- **Schema file structure:** settled — `supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration ([ADR 0001](decisions/0001-schema-file-rerunnability.md)). The move has been performed (BELL-13).
 - **The event room code:** settled — stop displaying it, keep the column ([ADR 0004](decisions/0004-event-room-code-purpose.md)). The column keeps its `unique not null` constraint, so generation and collision handling on event creation stay necessary.
 
 Other earlier questions are resolved or deferred by the current direction:

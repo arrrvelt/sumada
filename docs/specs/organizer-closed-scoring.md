@@ -3,7 +3,7 @@
 - **Status:** Specified, not started, not blocked. Phase 1.
 - **Date:** 2026-12-05
 - **Decided by:** [ADR 0003 — score lifecycle](../decisions/0003-score-lifecycle.md)
-- **Was blocked by:** [ADR 0001 — `supabase/schema.sql` structure](../decisions/0001-schema-file-rerunnability.md), now **Accepted**. That gate is cleared; this spec is ready to be built.
+- **Was blocked by:** [ADR 0001 — `supabase/migrations/0001_initial_schema.sql` structure](../decisions/0001-schema-file-rerunnability.md), now **Accepted**. That gate is cleared; this spec is ready to be built.
 
 ## Summary
 
@@ -41,9 +41,9 @@ This supersedes one line of an earlier deferral. `docs/tabulator-plan.md` and `d
 
 These are what the implementation has to carry. Nothing here blocks it any longer.
 
-1. **It needs a schema change.** The `events` table has only `id`, `name`, `room_code` and `created_at` (`supabase/schema.sql:4-9`), plus `owner_id` added later (`supabase/schema.sql:65`). There is no status or closed-at column, so closing needs new state on `events`.
-2. **It needs an RLS change to be real.** The "Judges manage their own scores" policy (`supabase/schema.sql:272-294`) currently lets a judge write scores for their own event with no time or status condition at all. The closed state has to be part of that policy's `using` and `with check` conditions. If closing is enforced only in the app, a closed event is a suggestion rather than a rule — anyone with the judge's session can still write scores.
-3. **Where both are written is settled.** [ADR 0001](../decisions/0001-schema-file-rerunnability.md) is **Accepted**: `supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration. So the column and the policy condition belong together in **one new numbered migration** — `NNNN_<short_snake_case_description>.sql`, continuing the sequence — and nothing is appended to the initial file. The column and the policy are one logical change and should not be split across two migrations. The move itself is separate build work; if it has not happened yet when this spec is implemented, say so in the PR rather than appending to the journal.
+1. **It needs a schema change.** The `events` table has only `id`, `name`, `room_code` and `created_at` (`supabase/migrations/0001_initial_schema.sql:4-9`), plus `owner_id` added later (`supabase/migrations/0001_initial_schema.sql:65`). There is no status or closed-at column, so closing needs new state on `events`.
+2. **It needs an RLS change to be real.** The "Judges manage their own scores" policy (`supabase/migrations/0001_initial_schema.sql:272-294`) currently lets a judge write scores for their own event with no time or status condition at all. The closed state has to be part of that policy's `using` and `with check` conditions. If closing is enforced only in the app, a closed event is a suggestion rather than a rule — anyone with the judge's session can still write scores.
+3. **Where both are written is settled.** [ADR 0001](../decisions/0001-schema-file-rerunnability.md) is **Accepted**: `supabase/schema.sql` moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration. So the column and the policy condition belong together in **one new numbered migration** — `NNNN_<short_snake_case_description>.sql`, continuing the sequence — and nothing is appended to the initial file. The column and the policy are one logical change and should not be split across two migrations. The move itself was separate build work and has been performed (BELL-13), so the next migration is `0002_...`.
 
 No SQL is written here, by design. This spec describes what the schema and the policy must enforce; the statements belong with the implementation, in its own migration file.
 
