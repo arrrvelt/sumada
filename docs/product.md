@@ -13,7 +13,7 @@ The immediate goal is a basic, working online Phase 1. Offline sync and broader 
 - **Organizer:** creates an event, configures criteria, contestants, and judge invitations, then reviews results. Planned for Phase 1: the organizer also closes scoring for the event when judging is over, and can reopen it ([spec](specs/organizer-closed-scoring.md)).
 - **Judge:** joins an event with their personal join code and scores contestants. Scoring is autosave with no submit step ([ADR 0003](decisions/0003-score-lifecycle.md)).
 
-The organizer results screen is still being built. Do not describe the complete workflow as implemented until that screen and its data flow are in place.
+The organizer results screen is not built yet. Do not describe the complete workflow as implemented until that screen and its data flow are in place.
 
 ## Current implementation
 
@@ -49,6 +49,7 @@ These are decided by the owner and recorded as ADRs. The scale and the autosave 
 - **A score of 0 is legal, so a zero is not a marker for "not scored."** Because the minimum is 0, a deliberate zero and an unentered score contribute the same amount to a weighted total. The distinction lives in the `scores` rows — an unentered score has no row — so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0 ([ADR 0002](decisions/0002-criterion-scale.md)).
 - **Scores autosave; there is no submit step.** A score is stored as the judge enters it, and the judge can change it freely while scoring is open. There is no draft state, no per-judge submit, and no per-judge lock ([ADR 0003](decisions/0003-score-lifecycle.md)).
 - **The organizer closes scoring for the whole event**, which ends the judging period for every judge at once, and can reopen it. Closing is a property of the event, not of a judge ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
+- **Clearing a score box deletes its row, so the score stops counting.** An empty input is not `0`: it writes nothing, and removes a score that was already stored. This follows from the two rules above — row presence is the only marker of "not scored", and there is no submit step to retract through — rather than deciding anything new. It is recorded in [the Tabulator plan](tabulator-plan.md) §3 and built in the scoresheet.
 
 ### Still to confirm
 
