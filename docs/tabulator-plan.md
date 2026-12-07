@@ -210,7 +210,18 @@ All three now have an ADR with options written up and **Status: Proposed**, wait
 4. What tie behavior should the organizer results screen show? See [ADR 0006](decisions/0006-tie-behavior.md), **Proposed**.
 5. How should results be rounded for display? See [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Proposed**. That ADR splits the question in two: how many digits the organizer sees, and what precision decides ranking order. They are separate decisions.
 
-These questions do not prevent the current documented direction. Resolve them when the relevant Phase 1 behavior is designed; record the answer in an ADR, point to it here, and update the product and roadmap summaries as needed.
+The three questions above take **four** answers, because question 5 is two decisions. In the order worth reading them:
+
+| # | Answer needed | Where the options are |
+|---|---|---|
+| 5B | What precision decides ranking order — full precision, display precision, or a fixed finer precision | [ADR 0007](decisions/0007-results-precision-and-rounding.md) part B |
+| 4 | What the screen shows on a tie | [ADR 0006](decisions/0006-tie-behavior.md) |
+| 5A | How many digits the organizer sees | [ADR 0007](decisions/0007-results-precision-and-rounding.md) part A |
+| 3 | When results are complete, and what a partially filled sheet counts as | [ADR 0005](decisions/0005-results-completeness.md) — an option, plus its sub-question |
+
+5B comes first because it decides how often a tie occurs at all, and so how much question 4 matters.
+
+These questions block only step 10; nothing else in the documented direction waits on them, and organizer-closed scoring is free to proceed. When the owner decides each one, set its ADR to Accepted with the chosen option, update the entry above, and update the product and roadmap summaries to match.
 
 ### Technical decisions
 

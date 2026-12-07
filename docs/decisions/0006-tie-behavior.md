@@ -5,13 +5,13 @@
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 4 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which chose one decimal place partly to make ties rarer; [ADR 0007](0007-results-precision-and-rounding.md), which decides what counts as equal in the first place and so bounds this question; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
-## The question
+## Context
 
 Two contestants finish on the same total. What does the organizer see, and who decides the order?
 
 [ADR 0002](0002-criterion-scale.md) already reduced how often this happens — one decimal place instead of whole numbers — and recorded that it does not remove it: "some ties survive, so a tie-break rule is still needed (open question 4)." This is that question.
 
-## What the code does today
+### What the code does today
 
 There is no results screen. Nothing in `src/app` calls `rankContestants`; its only callers are its tests. So the behavior below is what step 10 would inherit, not what anyone currently sees.
 
@@ -61,6 +61,12 @@ The screen shows the tie, names it unresolved, and asks the organizer to decide 
 
 - **For:** honest about where the authority actually sits. Real events usually have a tie-break rule of their own, and an app that silently applies a different one is worse than an app that says "these two are tied." No scoring rule to defend, and no schema change.
 - **Against:** the ranking is then not a complete answer, and the organizer has to carry the result in their head or on paper. If they want the app to show the final placing, this option needs a manual override — and manual result overrides are explicitly out of Phase 1 scope (`docs/tabulator-plan.md` §3, `AGENTS.md`), so choosing this means accepting that the app's results screen stays incomplete for a tied event.
+
+### A standing instruction that options 2 and 3a would amend
+
+`AGENTS.md` § "Open decisions" item 5 says of the current mechanism: "The utility currently uses an optional criterion average as a secondary sort; **do not change that or extend it.**" Option 2 changes it — shared ranks alter `rankContestants`'s numbering — and option 3a extends it, by adding the configuration the parameter has never had. Either choice therefore also means updating that line in `AGENTS.md`, so the instruction matches the decision instead of forbidding it. Options 1, 3b and 4 leave it as it stands.
+
+This is bookkeeping, not a reason to prefer an option. It is noted so the owner is not choosing something the repo's own rules still forbid. [ADR 0007](0007-results-precision-and-rounding.md) carries the same note for item 6, "keep full precision in calculations."
 
 ## Recommendation
 

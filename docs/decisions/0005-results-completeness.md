@@ -5,11 +5,11 @@
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 3 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md) and [ADR 0003](0003-score-lifecycle.md), whose accepted costs create this question; [the organizer-closed scoring spec](../specs/organizer-closed-scoring.md), which option 3 below would lean on; [ADR 0006](0006-tie-behavior.md) and [ADR 0007](0007-results-precision-and-rounding.md), the other two questions step 10 needs
 
-## The question
+## Context
 
 Phase 1 step 10 is the organizer's results and ranking screen. Before it can print a ranking it has to know whether that ranking is finished, and what to do about a contestant some judges have not scored yet. Those are the same question asked twice.
 
-## Constraint on every option
+### Constraint on every option
 
 **Completeness must be decided from which `scores` rows exist, never by looking at score values.** This is not a preference and it is not up for choice here — it follows from two Accepted ADRs:
 
@@ -20,7 +20,7 @@ The database does keep the distinction. `scores` holds one row per judge, contes
 
 Every option below is a different rule applied to those row counts. No option may inspect values.
 
-## What the code does today
+### What the code does today
 
 There is no results screen. Nothing in `src/app` calls the tabulation utilities — `rankContestants` has no caller outside its tests — so none of this is visible to anyone yet. What exists is calculation behavior in `src/tabulation/weighted.ts`:
 
@@ -80,7 +80,7 @@ Sub-question (b) matters more than the choice between options 1, 3 and 4. Today'
 
 Option 2 is the honest choice if the owner would rather have no answer than a provisional one, and its progress view is worth building in any case. It is not recommended only because a single absent judge takes the whole event's results down, and the schema has no way to mark a judge as not coming.
 
-For the "active judge" definition, **count only claimed judges** (`judges.user_id is not null`) toward the expected total. It needs no schema change, and an invited judge who never redeemed their code is exactly the case that should not block anything. This matters for options 2 and 4; under option 4 it only affects the displayed count, not whether a result appears.
+For the "active judge" definition, **counting only claimed judges** (`judges.user_id is not null`) toward the expected total is preferred, because it needs no schema change and an invited judge who never redeemed their code is exactly the case that should not block anything. Counting every invited row is the alternative, and it is the stricter reading of "every judge" — it just means a spare judge row can keep an event from ever completing. This matters for options 2 and 4; under option 4 it only affects the displayed count, not whether a result appears.
 
 ## Decision
 

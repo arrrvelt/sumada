@@ -5,7 +5,9 @@
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 5 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which fixed what a judge may enter and explicitly left display rounding here; [ADR 0006](0006-tie-behavior.md), whose ties only exist at the precision this ADR chooses; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
-## Two decisions, not one
+## Context
+
+### Two decisions, not one
 
 This ADR contains two separate questions, and they must be answered separately:
 
@@ -16,7 +18,7 @@ They are not the same decision and answering one does not answer the other. A re
 
 Do not carry rounding rules over from the older tabulator plan. It is historical source material and its numbers are not decisions (`AGENTS.md`).
 
-## What the code does today
+### What the code does today
 
 **Nothing is rounded anywhere, and nothing displays a result.** There is no results screen; `rankContestants` has no caller outside its tests. The utilities in `src/tabulation/weighted.ts` return raw JavaScript numbers — IEEE-754 doubles — at every stage: `judgeTotal` sums `(score / c.max) * c.weight` (`:11-21`), `contestantScore` divides the sum of sheets by the sheet count (`:24-36`), and `rankContestants` sorts on those doubles directly with `b.score - a.score` (`:58`). `AGENTS.md` currently instructs that display rounding is undecided and that calculations keep full precision; a decision here is what would replace that instruction.
 
@@ -33,42 +35,46 @@ So the displayed number is entirely a choice, and there is no existing behavior 
 
 Mathematically these are the same score. The comparator sees a difference of `1.42e-14` and ranks Ana first. At one or two decimal places both print as `96.6` / `96.60`, so the screen would show identical numbers in different ranks. The difference is not in the scores — it is in the order the additions happened to be performed.
 
-## A. Display rounding — how many digits the organizer sees
+## Options
 
-### A1. Whole numbers
+Two sets, one per decision. Answer both.
+
+### A. Display rounding — how many digits the organizer sees
+
+#### A1. Whole numbers
 
 - **For:** easiest to read on a phone and to read out loud; implies no precision the judging does not hold.
 - **Against:** throws away the decimal place ADR 0002 bought deliberately. Contestants on 96.4 and 96.6 both print 96, so the screen shows a tie that is not one — the worst failure mode of the three, because it manufactures ties rather than revealing them.
 
-### A2. One decimal place — `96.6`
+#### A2. One decimal place — `96.6`
 
 - **For:** matches the precision a judge enters at (ADR 0002), so nothing on the screen claims more accuracy than the inputs have. Short enough to read out.
 - **Against:** a weighted average over several judges genuinely carries more resolution than its inputs, and one decimal discards some of it, so visible ties will be more common than real ones. That is only a problem if B is answered so that display precision decides rank.
 
-### A3. Two decimal places — `96.60`
+#### A3. Two decimal places — `96.60`
 
 - **For:** visible ties become rare, and the organizer can see a real separation that one decimal would hide.
 - **Against:** invites a false sense of accuracy — the second decimal of an average of one-decimal judgements is not a meaningful quantity — and `96.60` versus `96.57` is a distinction no judge intended to express. Longer to read out.
 
 Also decide **what** gets rounded: the contestant's total only, or also any per-judge or per-criterion numbers a breakdown view shows. The simple answer is the same rule everywhere a number appears.
 
-## B. Ranking precision — what decides who is ahead
+### B. Ranking precision — what decides who is ahead
 
-### B1. Rank on full precision (today's behavior)
+#### B1. Rank on full precision (today's behavior)
 
 Compare the raw doubles, as `rankContestants` does now.
 
 - **For:** no change to any code, and no genuine difference is ever discarded, however small.
 - **Against:** differences of `1e-14` decide placements, as the table above shows. The organizer sees two equal numbers ranked differently with no explanation, the result is not reproducible if the addition order changes, and [ADR 0006](0006-tie-behavior.md)'s tie handling almost never triggers — so whatever is chosen there would sit unused while the problem it exists for keeps happening invisibly.
 
-### B2. Rank on the displayed precision
+#### B2. Rank on the displayed precision
 
 Round to the A-chosen digits first, then compare. What the organizer sees is what decides the order.
 
 - **For:** the screen is self-consistent: equal numbers mean equal rank, and a visible difference is a real one. It makes ties genuine and visible, which is exactly what ADR 0006 is for. Float noise disappears.
 - **Against:** real, if small, differences are deliberately discarded — under A2 anything inside 0.05 becomes a tie, which with few judges will happen. It is a calculation-semantics change to `rankContestants`, so it needs its own issue and tests (`AGENTS.md`). Combined with A1 it would be clearly wrong; it only makes sense with A2 or A3.
 
-### B3. Rank on a fixed precision finer than the display
+#### B3. Rank on a fixed precision finer than the display
 
 Compare at a set precision — say 4 decimal places, or an epsilon of `1e-9` — independent of how many digits are printed.
 
