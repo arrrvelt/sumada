@@ -40,14 +40,16 @@ Event
 ├── Criteria       (current: name, weight, maximum score)
 ├── Contestants    (current: name)
 ├── Judges         (current: name, join code, joined account link)
-└── Scores         (table exists locally; complete judge scoring flow is in progress)
+└── Scores         (current: one autosaved score per judge, contestant and criterion)
 ```
+
+Judges enter and autosave scores in the current app (§8, step 9). What remains for Phase 1 is the organizer's results and ranking screen and the organizer-controlled close of scoring.
 
 ### Roles and current workflow
 
 - **Organizer:** signs in, creates and lists events, and manages criteria, contestants, and judge invitations in the current app. Closing scoring for an event is a confirmed Phase 1 addition that the current app does not have yet (§8).
-- **Judge:** joins an event using the personal join code the organizer created for them (see §6). The join flow exists; the judge scoresheet is the next Phase 1 step.
-- **Results viewer:** the organizer's results and ranking screen is planned as the last Phase 1 step.
+- **Judge:** joins an event using the personal join code the organizer created for them (see §6), then sees that event's contestants and enters a score per criterion on a per-contestant scoresheet. Both the join flow and the scoresheet exist; scoring autosaves as the judge types (§8, step 9).
+- **Results viewer:** the organizer's results and ranking screen is planned as the last Phase 1 step. It is the next step to build, and open questions 3, 4 and 5 (§10) need answers as part of designing it.
 
 The current screens establish a starting workflow, not every final product rule. Multi-round events, organizations, and a separate read-only viewer are later candidates.
 
@@ -68,13 +70,16 @@ The event screen collects criterion names, weights, and maximum values. It displ
 
 ### Phase 1 direction
 
-The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. The first two rules below are settled by ADRs; the rest remain **open** until agreed and reflected in the working flow:
+The Phase 1 goal includes judge score entry and organizer results with ranking. Judge score entry is built (§8, step 9); organizer results with ranking is the remaining calculation work. Weighted scoring is the current calculation approach. The first two rules below are settled by ADRs, the third follows from them and is built, and the rest remain **open** until agreed and reflected in the working flow:
 
 - **Criterion scale:** settled. A score runs from **0 to the criterion's configured maximum**, and a judge may enter **one decimal place** (for example `8.5`). The maximum stays per criterion, as the event UI already has it. See [ADR 0002](decisions/0002-criterion-scale.md), which also records the cost of a minimum of 0: a deliberate zero and a missing score produce the same weighted total, so completeness must be judged from which score rows exist.
 - **Score editing and submission:** settled. Scores autosave as the judge enters them, there is no submit step, a judge may revise freely while scoring is open, and the organizer closes scoring for the whole event. See [ADR 0003](decisions/0003-score-lifecycle.md) and [the organizer-closed scoring spec](specs/organizer-closed-scoring.md).
+- **Clearing a score deletes its row:** settled, and built in the scoresheet. An empty input is not `0`. It writes no score, and if a score was already stored, the row is deleted (`src/app/judge/[contestantId].tsx`; `src/lib/score-input.ts` returns "empty" as its own answer, never an error and never `0`). This is not a new choice — it is the only behavior consistent with the two rules above. [ADR 0002](decisions/0002-criterion-scale.md) makes the presence of a `scores` row the only representation of "not scored", and [ADR 0003](decisions/0003-score-lifecycle.md) leaves a judge no submit step to retract through, so a cleared box has to become no row; keeping the old row would mean a judge who cleared a mistaken score still has it counted. Shipped in PR #13 and recorded here rather than as its own ADR, because there was no live option for the owner to choose between.
 - **Completeness, and missing or partial scores:** define when results are provisional and when the organizer can treat them as complete, and whether to calculate from the scores received or wait for every judge and contestant. The utility averages the sheets it receives; that is calculation behavior, not a settled event policy. Options are written up in [ADR 0005](decisions/0005-results-completeness.md), **Proposed** — not an answer yet.
 - **Tie handling:** confirm the intended tie-break behavior and what happens when scores remain tied. The current utility applies the optional criterion as a secondary sort value. Options are written up in [ADR 0006](decisions/0006-tie-behavior.md), **Proposed**.
 - **Precision and display:** decide display rounding when the results screen is built; do not assume rounding rules from the older plan. Options are written up in [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Proposed**, which separates the displayed number of digits from the precision that decides ranking order.
+
+A standing gap, recorded here but not scheduled as a task: `scores.score` is still an unconstrained `numeric` (`supabase/migrations/0001_initial_schema.sql:51-58`). The 0-to-maximum, one-decimal scale is enforced only in the app, at the single place scores are written, so a client that bypassed the screen could store any value. [ADR 0002](decisions/0002-criterion-scale.md) left a check constraint to the implementation, and PR #13 could not add one, so it is still open as work nobody has picked up.
 
 Do not add alternative aggregation methods, rounds, or manual result overrides to Phase 1 without a new owner decision.
 
@@ -142,20 +147,30 @@ Finish the basic online organizer-to-judge-to-results workflow in Sumada.
 - Organizer event list and event creation backed by Supabase.
 - Event setup UI for criteria, contestants, and judges with join codes.
 - Judge code-joining flow.
+- Judge scoresheet: a joined judge sees their event's contestants and enters an autosaved score per criterion.
 - Weighted score and ranking utilities with tests.
 - SQLite local schema initialization.
 
+### Step 9, the judge scoresheet: complete
+
+**Verified by code inspection, not at runtime.** Both halves are in place. On the database side, the `scores` table and the "Judges manage their own scores" policy (`supabase/migrations/0001_initial_schema.sql:272-294`). On the screen side, the judge screen lists the contestants of the judge's event (`src/app/judge.tsx`) and tapping one opens a per-contestant scoresheet that lists the event's criteria with their weight and maximum, loads the judge's existing scores, and writes each score as it is entered (`src/app/judge/[contestantId].tsx`) — upserting on the judge, contestant and criterion triple, deleting the row when a box is cleared (§3), and telling the judge when input is rejected or a write fails. Input validation is a pure function in `src/lib/score-input.ts`, covered by `src/lib/score-input.test.ts`.
+
+This follows [ADR 0003](decisions/0003-score-lifecycle.md) — autosave, no submit step, revisable while scoring is open — and the scale in [ADR 0002](decisions/0002-criterion-scale.md). Lint, typecheck and the test suites pass, but nobody has walked the screen on a device, so step 9 carries the same qualifier as steps 1–8: complete by code inspection, not verified at runtime.
+
 ### Remaining Phase 1 work
 
-- **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/migrations/0001_initial_schema.sql:272-294`) — and the judge screen now lists the contestants of the judge's event (`src/app/judge.tsx`). What remains is score entry: the inputs that write `scores` rows. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
 - **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps. **It is blocked on three owner decisions** — results completeness ([ADR 0005](decisions/0005-results-completeness.md)), tie behavior ([ADR 0006](decisions/0006-tie-behavior.md)) and results precision and rounding ([ADR 0007](decisions/0007-results-precision-and-rounding.md)). All three are **Proposed**, so the options are written up but nothing is decided; do not build the screen on a Proposed ADR.
 - **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy; [ADR 0001](decisions/0001-schema-file-rerunnability.md) is now **Accepted**, so that gate is cleared and both land in one new numbered migration. This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
 
-### Verification of steps 1–8
+### How steps 1–9 were verified
 
-Steps 1–8, including the Expo SDK 58 upgrade and the SQL policy review, are **verified by code inspection**. They were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history. What was read: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade.
+All nine completed steps are **verified by code inspection** and none at runtime, but they were checked at different times and by different reviews, so the evidence differs.
 
-Nobody ran the app, walked the screens on a device, or ran the test suite as part of those checks, so none of these steps is verified at runtime. Confirm the flows on a device before treating Phase 1 as proven.
+**Steps 1–8**, including the Expo SDK 58 upgrade and the SQL policy review, were checked twice, by two separate agent reviews, against `main` before and at PR #2 (merge commit `c50cf2e`), by reading the source, the Supabase schema and the git history. What was read: the sign-in screen, the auth gate and route guards, event creation and listing, the event screen with criteria weight capping and contestants, per-judge join codes with collision retry, the `claim_judge` flow, the row-level security policies, and the Expo SDK 58 upgrade.
+
+**Step 9** was checked against `main` after PR #13; what was read is listed in its subsection above.
+
+Nobody ran the app, walked the screens on a device, or ran the test suite as part of any of those checks, so no step is verified at runtime. Confirm the flows on a device before treating Phase 1 as proven.
 
 ### Out of Phase 1
 
@@ -173,7 +188,7 @@ The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data set
 | Phase | Goal | Scope and status |
 |---|---|---|
 | 0. Foundations | Establish the app and data foundation. | Complete: the Expo app with Expo Router, the Supabase project for authentication and event data, and local SQLite initialization. Not covered by the step numbering. |
-| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress. Steps 1–8 — the organizer and judge screens, the Expo SDK 58 upgrade, and the SQL policy review — are complete, verified by code inspection and not yet at runtime (§8). Remaining: judge scoresheet (step 9), organizer results and ranking (step 10), and organizer-closed scoring. |
+| 1. Basic online workflow | Complete a usable organizer, judge, and results flow. | In progress. Steps 1–9 — the organizer and judge screens, the Expo SDK 58 upgrade, the SQL policy review, and the judge scoresheet — are complete, verified by code inspection and not yet at runtime (§8). Remaining: organizer results and ranking (step 10) and organizer-closed scoring. |
 | 2. Offline and readiness | Prove offline scoring/sync and complete pre-launch hardening. | Later phase; design details remain open until Phase 1 is proven. |
 | 3. Local network | Support scoring on a local network without internet, if still needed. | Candidate; revisit after online and offline workflows work. |
 | 4. Contest formats and presentation | Add selected formats and event presentation features. | Candidate: rounds, alternative scoring, exports, leaderboard or announcement views, dark mode, accessibility and localization work. |
@@ -199,6 +214,8 @@ Questions 1 and 2 of the original list are no longer open; they are decided in A
 
 1. **Criterion scale** — [ADR 0002](decisions/0002-criterion-scale.md), **Accepted**: a score runs from **0 to the criterion's configured maximum**, with **one decimal place** allowed (`8.5`). Decimals are optional and the maximum stays per criterion. The accepted cost of the minimum of 0 is that a deliberate zero and a missing score produce the same weighted total, so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
 2. **Score lifecycle** — [ADR 0003](decisions/0003-score-lifecycle.md), **Accepted**: scores autosave, there is no submit step, a judge may revise while scoring is open, and the organizer closes scoring for the whole event. The close is specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md).
+
+Building the scoresheet settled one further rule, which follows from these two rather than deciding anything new: **clearing a score box deletes its `scores` row**, so a score a judge takes back stops counting. It has no ADR of its own; it is recorded in §3 with the reasoning.
 
 ### Still open for the Phase 1 scoring flow
 
