@@ -127,7 +127,7 @@ A task is **not done** until `npm run lint` (`expo lint`), `npm run typecheck` (
 
 ## Secrets and safety
 
-- Never commit `.env` files, keys, keystores or tokens. Use `.env.example` for variable names only.
+- Never commit `.env` files, keys, keystores or tokens. The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` from the environment (`src/lib/supabase.ts`); the repo has no `.env.example`, so if a change needs a new variable, say so on the issue and record the name only — never a value.
 - Never write to or run destructive operations against production data. If you are unsure which Supabase project the environment points to, ask.
 - Never push to `main`. Name branches `<type>/<issue-key>-<short-kebab-slug>`, using a lowercase issue key and a type such as `docs`, `feat`, `fix`, `refactor`, `test`, or `chore` (for example, `docs/bell-5-agents-md-guidance`).
 - Never run `eas submit` or `eas update` against production. Builds and releases are done by the owner.
