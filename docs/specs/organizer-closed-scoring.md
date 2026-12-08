@@ -1,6 +1,6 @@
 # Organizer-closed scoring
 
-- **Status:** Specified, not started, not blocked. Phase 1.
+- **Status:** Built (BELL-20). Phase 1. The schema half is `supabase/migrations/0002_add_events_scoring_closed.sql`, the screens are `src/app/event/[id].tsx` and `src/app/judge/[contestantId].tsx`, and `supabase/tests/0002_scoring_closed.sql` proves the database rule. Neither screen has been walked on a device.
 - **Date:** 2026-12-05
 - **Decided by:** [ADR 0003 — score lifecycle](../decisions/0003-score-lifecycle.md)
 - **Was blocked by:** [ADR 0001 — `supabase/migrations/0001_initial_schema.sql` structure](../decisions/0001-schema-file-rerunnability.md), now **Accepted**. That gate is cleared; this spec is ready to be built.
@@ -49,17 +49,19 @@ No SQL is written here, by design. This spec describes what the schema and the p
 
 ## Acceptance criteria
 
-- [ ] New events are open for scoring without the organizer doing anything.
-- [ ] The event's organizer can close scoring for that event from the event screen, and the screen shows whether scoring is open or closed.
-- [ ] The organizer can reopen scoring for a closed event, and judges can write scores again afterwards.
-- [ ] A judge cannot insert, update or delete a score for an event whose scoring is closed. This holds against the database directly, not only through the app's UI.
-- [ ] A judge *can* write scores for an event whose scoring is open — the new condition does not break the existing flow.
-- [ ] The judge scoresheet renders a read-only state, with an explicit message that scoring has closed, instead of editable inputs.
-- [ ] No write that the database rejects is presented to the judge as saved.
-- [ ] A judge can still read the scores they already entered for a closed event.
-- [ ] One organizer closing their event has no effect on any other event, and no effect on a single judge in isolation.
-- [ ] A judge cannot close or reopen scoring for an event.
-- [ ] The schema change lands as one new numbered migration under [ADR 0001](../decisions/0001-schema-file-rerunnability.md), not as an addition to the initial schema file, and `docs/product.md` records the behavior once it works.
+Each box marked "database" was checked by running `supabase/tests/0002_scoring_closed.sql` against a throwaway Postgres; the rest by reading the code. Nothing here was checked on a device.
+
+- [x] New events are open for scoring without the organizer doing anything. (database)
+- [x] The event's organizer can close scoring for that event from the event screen, and the screen shows whether scoring is open or closed. (database, for who may close)
+- [x] The organizer can reopen scoring for a closed event, and judges can write scores again afterwards. (database)
+- [x] A judge cannot insert, update or delete a score for an event whose scoring is closed. This holds against the database directly, not only through the app's UI. (database)
+- [x] A judge *can* write scores for an event whose scoring is open — the new condition does not break the existing flow. (database)
+- [x] The judge scoresheet renders a read-only state, with an explicit message that scoring has closed, instead of editable inputs.
+- [x] No write that the database rejects is presented to the judge as saved.
+- [x] A judge can still read the scores they already entered for a closed event. (database)
+- [x] One organizer closing their event has no effect on any other event, and no effect on a single judge in isolation. (database)
+- [x] A judge cannot close or reopen scoring for an event. (database)
+- [x] The schema change lands as one new numbered migration under [ADR 0001](../decisions/0001-schema-file-rerunnability.md), not as an addition to the initial schema file, and `docs/product.md` records the behavior once it works.
 
 ## Out of scope
 

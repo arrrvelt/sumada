@@ -4,6 +4,11 @@ import { Alert, Button, ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { generateRoomCode } from "@/lib/room-code";
+import {
+  ScoringWindow,
+  scoringWindowOf,
+  UNKNOWN_SCORING_WINDOW,
+} from "@/lib/scoring-window";
 import { supabase } from "@/lib/supabase";
 
 type ContestantRow = { id: string; name: string };
@@ -26,6 +31,8 @@ export default function EventScreen() {
   const [newMax, setNewMax] = useState("");
   const [judges, setJudges] = useState<JudgeRow[]>([]);
   const [newJudge, setNewJudge] = useState("");
+  const [scoring, setScoring] = useState<ScoringWindow>(UNKNOWN_SCORING_WINDOW);
+  const [changingScoring, setChangingScoring] = useState(false);
 
   let totalWeight = 0;
   for (const c of criteria) {
@@ -35,7 +42,7 @@ export default function EventScreen() {
   async function loadEvent() {
     const { data, error } = await supabase
       .from("events")
-      .select("name")
+      .select("name, scoring_closed_at")
       .eq("id", id)
       .single();
     if (error) {
@@ -43,6 +50,30 @@ export default function EventScreen() {
       return;
     }
     setEventName(data.name);
+    setScoring(scoringWindowOf(data.scoring_closed_at));
+  }
+
+  // Closing ends the judging period for every judge of this event at once;
+  // reopening lets them write again. Close is deliberately reversible: a judge
+  // reporting a typo afterwards is the ordinary case (ADR 0003).
+  async function changeScoring(close: boolean) {
+    setChangingScoring(true);
+    const { data, error } = await supabase
+      .from("events")
+      .update({ scoring_closed_at: close ? new Date().toISOString() : null })
+      .eq("id", id)
+      .select("scoring_closed_at")
+      .single();
+    setChangingScoring(false);
+
+    if (error) {
+      Alert.alert(
+        close ? "Could not close scoring" : "Could not reopen scoring",
+        error.message,
+      );
+      return;
+    }
+    setScoring(scoringWindowOf(data.scoring_closed_at));
   }
 
   async function loadContestants() {
@@ -173,6 +204,23 @@ export default function EventScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: eventName }} />
+      <ThemedText type="subtitle">Scoring</ThemedText>
+      {scoring.kind === "unknown" ? (
+        <ThemedText type="small">Checking whether scoring is open...</ThemedText>
+      ) : (
+        <>
+          <ThemedText type="small">
+            {scoring.kind === "open"
+              ? "Scoring is open. Your judges can enter and change scores."
+              : `Scoring closed on ${formatClosedAt(scoring.closedAt)}. Your judges can still see their scores but cannot change them.`}
+          </ThemedText>
+          <Button
+            title={scoring.kind === "open" ? "Close scoring" : "Reopen scoring"}
+            disabled={changingScoring}
+            onPress={() => changeScoring(scoring.kind === "open")}
+          />
+        </>
+      )}
       <ThemedText type="subtitle">Criteria</ThemedText>
       {criteria.map((c) => (
         <ThemedText key={c.id}>
@@ -232,6 +280,11 @@ export default function EventScreen() {
       <Button title="Add judge" onPress={addJudge} />
     </ScrollView>
   );
+}
+
+function formatClosedAt(closedAt: string): string {
+  const closed = new Date(closedAt);
+  return Number.isNaN(closed.getTime()) ? closedAt : closed.toLocaleString();
 }
 
 const styles = StyleSheet.create({
