@@ -1,7 +1,7 @@
 # 0007. How are results rounded, and does rounding decide the ranking?
 
-- **Status:** Proposed
-- **Date:** 2026-12-06
+- **Status:** Accepted — part A: A3 (two decimal places); part B: B3 (rank compared at four decimal places)
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 5 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which fixed what a judge may enter and explicitly left display rounding here; [ADR 0006](0006-tie-behavior.md), whose ties only exist at the precision this ADR chooses; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
@@ -20,7 +20,7 @@ Do not carry rounding rules over from the older tabulator plan. It is historical
 
 ### What the code does today
 
-**Nothing is rounded anywhere, and nothing displays a result.** There is no results screen; `rankContestants` has no caller outside its tests. The utilities in `src/tabulation/weighted.ts` return raw JavaScript numbers — IEEE-754 doubles — at every stage: `judgeTotal` sums `(score / c.max) * c.weight` (`:11-21`), `contestantScore` divides the sum of sheets by the sheet count (`:24-36`), and `rankContestants` sorts on those doubles directly with `b.score - a.score` (`:58`). `AGENTS.md` currently instructs that display rounding is undecided and that calculations keep full precision; a decision here is what would replace that instruction.
+**Nothing is rounded anywhere, and nothing displays a result.** There is no results screen; `rankContestants` has no caller outside its tests. The utilities in `src/tabulation/weighted.ts` return raw JavaScript numbers — IEEE-754 doubles — at every stage: `judgeTotal` sums `(score / c.max) * c.weight` (`:11-21`), `contestantScore` divides the sum of sheets by the sheet count (`:24-36`), and `rankContestants` sorts on those doubles directly with `b.score - a.score` (`:58`). `AGENTS.md` instructed, at the time these options were weighed, that display rounding was undecided and that calculations keep full precision; the decision below is what replaced that instruction.
 
 So the displayed number is entirely a choice, and there is no existing behavior to preserve. Two facts about the numbers that choice has to deal with, both verified against the current code:
 
@@ -95,10 +95,56 @@ B2 is the honest alternative, and the right choice if the owner would rather the
 
 ## Decision
 
-_Pending the owner's choice._
+A and B were answered separately, as this ADR required. **A3 + B3.**
 
-Answer A and B separately. Choosing an option here does not accept [ADR 0005](0005-results-completeness.md) or [ADR 0006](0006-tie-behavior.md); step 10 needs all three, and ADR 0006 in particular depends on B.
+### Part A — display rounding: A3, two decimal places
+
+The organizer sees **two decimal places** — `96.60`. Not A2, which was the recommendation above.
+
+### Part B — ranking precision: B3, compared at four decimal places
+
+Calculations **keep full precision**; **ranking compares at four decimal places.**
+
+The owner confirmed this reading explicitly against B1, and it is worth saying why that confirmation was needed at all. His first answer, as recorded in BELL-18's *Owner's answers, recorded* comment of 2026-12-07, was:
+
+> full precision, ranking compared at 4
+
+That is B3's definition and not B1's, and the two are different answers, so the reading was put back to him rather than guessed. He confirmed B3 in BELL-18's *Owner confirmation 1 of 3* comment of 2026-12-08. **Excluding the `1e-14` float noise that currently decides placements is the point of the choice, not a side effect of it.** The table in the Context above — Ana's `96.60000000000001` beating Ben's `96.6` on a difference of `1.42e-14`, with the tie-break never running — is the behavior this decision exists to remove.
+
+Choosing B3 also means **not** moving to B2. The screen can therefore print the same number twice at different ranks; see below.
+
+### Not decided: what gets rounded
+
+Part A asks a second question — whether the two decimal places apply to **the contestant's total only, or also to any per-judge or per-criterion number a breakdown view shows**. **The owner did not answer it, and this ADR records no answer.** It is carried to **step 10's scoping (BELL-21)**. Nobody may pick it silently in the meantime; `AGENTS.md`'s rule against inventing behavior applies to it exactly as it applied to this whole ADR.
+
+### Not decided, and not an ADR question: the breakdown view itself
+
+A3 + B3 ranks on finer precision than it displays, so two contestants can both print **`96.60`** and hold ranks 1 and 2 on a real gap — `0.0022`, say. This is B1's criticism in smaller form, and it is the accepted cost of A3 + B3. It also means [ADR 0006](0006-tie-behavior.md)'s shared-rank tie fires **less often** than the screen shows apparently-equal numbers.
+
+Whether a breakdown view is built so the organizer can explain such an order is **step 10's scope question, not an option in any ADR**. It gates nothing here.
+
+[ADR 0005](0005-results-completeness.md) and [ADR 0006](0006-tie-behavior.md) are Accepted alongside this one. Step 10 needed all three, and 0006 depended on part B.
 
 ## Consequences
 
-To be recorded once the decision is made. This ADR changes no code, no SQL and no screens.
+This ADR changes no code, no SQL and no screens. Everything below is follow-on work, and **none of it is done here**.
+
+### Its own issue: the comparator
+
+- **`rankContestants`' comparator changes to compare at four decimal places.** Today it sorts on raw doubles with `b.score - a.score` (`src/tabulation/weighted.ts:58`). This is a change to calculation semantics and to the meaning of its order, so `AGENTS.md` makes it its own issue rather than a side change in step 10 — **with tests covering mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
+- **Full precision is kept everywhere else.** `judgeTotal` and `contestantScore` are not rounded; four decimal places is a comparison precision, not a storage or calculation precision. The four is a magic number and has to be named and justified where it lives.
+
+### What step 10 must do (BELL-21)
+
+- **Display totals at two decimal places.** Nothing in the code rounds anything today, so this is new display formatting with no existing behavior to preserve.
+- **Settle "what gets rounded"** — see above — as part of scoping, and **decide whether a breakdown view is in scope**.
+
+### Accepted costs
+
+- The second decimal of an average of one-decimal judgements is not a quantity any judge intended to express, and `96.60` versus `96.57` is a distinction nobody set out to make. A3 was chosen knowing that.
+- Two contestants printing the same number can hold different ranks. B3 was chosen knowing that, and it is why the breakdown question is live.
+
+### Documentation this decision changes
+
+- `AGENTS.md` § "Open decisions" item 6 said "Display rounding. Do not add rounding rules; keep full precision in calculations." Both halves are now decided, so that line is amended in the same PR as this acceptance.
+- `docs/tabulator-plan.md` §10 question 5 moves from open to settled, in both its parts.

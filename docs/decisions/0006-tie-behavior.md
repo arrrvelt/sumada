@@ -1,7 +1,7 @@
 # 0006. What does the organizer's results screen show when two contestants tie?
 
-- **Status:** Proposed
-- **Date:** 2026-12-06
+- **Status:** Accepted — option 3a, with option 2 as the fallback ("3a then 2")
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 4 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which chose one decimal place partly to make ties rarer; [ADR 0007](0007-results-precision-and-rounding.md), which decides what counts as equal in the first place and so bounds this question; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
@@ -64,7 +64,7 @@ The screen shows the tie, names it unresolved, and asks the organizer to decide 
 
 ### A standing instruction that options 2 and 3a would amend
 
-`AGENTS.md` § "Open decisions" item 5 says of the current mechanism: "The utility currently uses an optional criterion average as a secondary sort; **do not change that or extend it.**" Option 2 changes it — shared ranks alter `rankContestants`'s numbering — and option 3a extends it, by adding the configuration the parameter has never had. Either choice therefore also means updating that line in `AGENTS.md`, so the instruction matches the decision instead of forbidding it. Options 1, 3b and 4 leave it as it stands.
+`AGENTS.md` § "Open decisions" item 5 says of the current mechanism: "The utility currently uses an optional criterion average as a secondary sort; **do not change that or extend it.**" Option 2 changes it — shared ranks alter `rankContestants`'s numbering — and option 3a extends it, by adding the configuration the parameter has never had. Either choice therefore also means updating that line in `AGENTS.md`, so the instruction matches the decision instead of forbidding it. Options 1 and 4 leave it as it stands. Whether 3b does is arguable: it adds no configuration, but it would still have step 10 start using a mechanism the instruction freezes.
 
 This is bookkeeping, not a reason to prefer an option. It is noted so the owner is not choosing something the repo's own rules still forbid. [ADR 0007](0007-results-precision-and-rounding.md) carries the same note for item 6, "keep full precision in calculations."
 
@@ -82,10 +82,63 @@ Whichever is chosen: **ties are only as common as ADR 0007 makes them.** Under f
 
 ## Decision
 
-_Pending the owner's choice._
+**Option 3a, with option 2 as the fallback** — recorded as **"3a then 2"**, which is how the Recommendation above framed the choice. It is not 3a alone.
 
-Choosing an option here does not accept [ADR 0005](0005-results-completeness.md) or [ADR 0007](0007-results-precision-and-rounding.md); step 10 needs all three.
+- **The organizer declares a tie-break criterion for the event**, before the event, on a criterion they picked.
+- **Where that still ties, the contestants share a rank and the screen says *tied*.** Option 2 is not an alternative that was passed over; it is the second half of this decision, and it is what the screen shows whenever the tie-break criterion does not separate two contestants.
+
+### The schema change is authorized
+
+3a needs a column, which `AGENTS.md` makes an ask-first item. The owner has given that authorization, recorded here so the next reader does not have to find it in a chat log:
+
+> The owner has authorized 3a's schema change: a nullable tie-break criterion reference on `events`.
+>
+> — recorded in BELL-23, the issue that set this ADR to Accepted
+
+The authorization covers **this one column**. It is not a general licence to change the schema; every other schema change stays ask-first under `AGENTS.md`.
+
+### The owner's reasoning, as recorded in BELL-23 and BELL-18
+
+This is the product argument for 3a over 2, not a preference, so it is recorded rather than summarized away: **this app assumes human intervention.** The organizer reopening scoring and letting judges revise is a legitimate tie-break path, and whether a contest tolerates a tie at all is the contest's own rule rather than the app's.
+
+**That path already exists.** [ADR 0003](0003-score-lifecycle.md) made scores editable with no submit step, and PR #16 made the organizer's close reversible. So this ADR decides only **what the results screen shows**. It does not need to build a correction mechanism, and none is in scope.
+
+### Not adopted
+
+A remark of the owner's implies a per-event *ties allowed* flag:
+
+> depending on if a contest allows tied, it will retain the ranking
+>
+> — the owner, quoted in BELL-18's *Owner's answers, recorded* comment of 2026-12-07, which is also where the inference below is drawn from
+
+**That is a second schema field and is not adopted here.** The same comment records that it was raised with him separately; if he wants it, it rides along with 3a's column or waits. Nothing in this ADR depends on it either way — the decision above is complete without it.
+
+[ADR 0005](0005-results-completeness.md) and [ADR 0007](0007-results-precision-and-rounding.md) are Accepted alongside this one. Step 10 needed all three, and this one depends on 0007's part B: ranking compares at four decimal places, so ties are real and visible rather than hidden behind `1e-14`.
 
 ## Consequences
 
-To be recorded once the decision is made. This ADR changes no code, no SQL and no screens.
+This ADR changes no code, no SQL and no screens. Everything below is follow-on work, and **none of it is done here**.
+
+### Its own issue: the schema change
+
+- **A nullable tie-break criterion reference on `events`**, landing as a **new numbered migration, `supabase/migrations/0003_*.sql`**. Nothing is appended to an existing migration — [ADR 0001](0001-schema-file-rerunnability.md) settled that, and `0001_initial_schema.sql` and `0002_add_events_scoring_closed.sql` are both merged. The column is nullable because an event without a declared tie-break criterion is normal, and that event falls straight through to the shared-rank fallback.
+
+### Its own issue: the shared-rank fallback
+
+- **`rankContestants` has to stop numbering every contestant distinctly.** Today its last line is `ranked.map((item, index) => ({ ...item, rank: index + 1 }))`, so two contestants on the same total take ranks 1 and 2. Shared ranks are a change to its numbering, which is calculation semantics and so needs an issue that asks for it (`AGENTS.md`), with tests. The alternative noted in option 2 — step 10 grouping equal scores for display without touching the utility — is open to whoever takes that issue.
+- **What the rank after a shared rank is — 1, 1, 3 or 1, 1, 2 — is not decided.** Option 2 asked which and the owner did not answer, so this ADR records no answer. It has to be settled on that issue before the fallback is built.
+
+### Its own issue: feeding the criterion in
+
+- **Step 10 passes the event's declared criterion as `rankContestants`'s existing `tieBreakerId`.** The parameter and its `criterionAverage` sort already exist (`src/tabulation/weighted.ts:42,53,58,63-72`); only the configuration behind it is new. This part changes nothing in the utilities.
+
+### Accepted costs
+
+- A tie-break on one criterion's **plain average** decides a placement, not on the weighted result. That is deliberate, and it is what the existing parameter does.
+- **A single-criterion tie-break can still tie** — identical sheets, or equal averages on that criterion — which is exactly why option 2 is the fallback rather than a discarded option.
+- The event screen gains a field for declaring the criterion.
+
+### Documentation this decision changes
+
+- `AGENTS.md` § "Open decisions" item 5 said of the existing mechanism "do not change that or extend it." 3a extends it and the option 2 fallback changes it, so that line is amended in the same PR as this acceptance.
+- `docs/tabulator-plan.md` §10 question 4 moves from open to settled.
