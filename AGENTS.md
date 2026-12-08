@@ -47,7 +47,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 # Sumada-specific rules
 
-Sumada is a mobile-first app for organizing judged events and calculating rankings from judges' scores. Organizers create events with criteria, contestants and judges, and judges join with a code. The judge scoresheet and the organizer's ranked results screen are **planned and not yet built** (see `docs/product.md` for what the code does today and `docs/roadmap.md` for the current step).
+Sumada is a mobile-first app for organizing judged events and calculating rankings from judges' scores. Organizers create events with criteria, contestants and judges, and judges join with a code; the organizer closes scoring for the event when judging is over, and can reopen it. The judge scoresheet is **built, verified by code inspection and not at runtime** — nobody has walked it on a device. The organizer's ranked results screen is **planned and not yet built** (see `docs/product.md` for what the code does today and `docs/roadmap.md` for the current step).
 
 ## Overrides to the Expo defaults above
 
@@ -60,10 +60,11 @@ The Expo block above is kept verbatim so it can be refreshed. Where it conflicts
 
 ## Sources of truth (read before any task)
 
-1. `docs/tabulator-plan.md`: the primary product reference for scope and decisions. Statuses there are labeled **Confirmed**, **Current implementation**, **Owner-reported progress**, **Open** and **Candidate**. Only _Confirmed_ items are settled. Never treat a _Candidate_ or _Open_ item as a requirement.
-2. `docs/product.md`: code-backed implementation status. `docs/roadmap.md`: current phase and next steps. Do not duplicate their contents here.
-3. The original tabulator plan attached to the Multica issue is **historical**. Its libraries, schemas and designs are not permission to build anything.
-4. The repository itself. "Owner-reported progress" has not been independently verified: confirm behavior in the code before building on it, and report mismatches instead of working around them.
+1. `docs/tabulator-plan.md`: the primary product reference for scope and decisions. Statuses there are labeled **Confirmed**, **Current implementation**, **Verified by code inspection**, **Owner-reported progress**, **Open** and **Candidate**. Only _Confirmed_ items are settled. Never treat a _Candidate_ or _Open_ item as a requirement.
+2. `docs/decisions/`: the architecture decision records, one per decision. A decision binds you only when its ADR says **Status: Accepted**; a **Proposed** ADR writes up the options and is not permission to build.
+3. `docs/product.md`: code-backed implementation status. `docs/roadmap.md`: current phase and next steps. `docs/specs/`: the acceptance criteria for a specific feature. Do not duplicate their contents here.
+4. The original tabulator plan attached to the Multica issue is **historical**. Its libraries, schemas and designs are not permission to build anything.
+5. The repository itself. "Owner-reported progress" has not been independently verified: confirm behavior in the code before building on it, and report mismatches instead of working around them.
 
 ## Stack (fixed; do not swap)
 
@@ -89,18 +90,24 @@ Phase 1 is finishing the online organizer-to-judge-to-results flow. Check `docs/
 
 These are not settled. If an issue depends on one, **stop and comment on the issue** with the options and a recommendation. Do not pick silently or hard-code an assumption.
 
-1. Criterion scale rules (minimums, increments beyond the current maximum score).
-2. Score lifecycle: draft, submit, revise, and whether submitted scores can change.
+Two of the original six are now settled and binding. Follow the ADR; do not reopen them:
+
+- **Criterion scale:** 0 to the criterion's own maximum, with one decimal place allowed ([ADR 0002](docs/decisions/0002-criterion-scale.md), Accepted). A score of 0 is legal, so an unentered score is an absent `scores` row, never a 0 — code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
+- **Score lifecycle:** autosave with no submit step, revisable by the judge while scoring is open, and the organizer closes scoring for the whole event and can reopen it ([ADR 0003](docs/decisions/0003-score-lifecycle.md), Accepted; [spec](docs/specs/organizer-closed-scoring.md)).
+
+Still open. Each has an ADR in `docs/decisions/` with the options written up and **Status: Proposed** — options, not permission to build. The numbers below keep their original positions, so a reference to a decision number stays valid:
+
 3. When results count as complete or provisional.
 4. How missing or partial scores affect rankings.
 5. Tie behavior shown to the organizer. (The utility currently uses an optional criterion average as a secondary sort; do not change that or extend it.)
 6. Display rounding. Do not add rounding rules; keep full precision in calculations.
 
-When the owner settles one, they will record it in `docs/tabulator-plan.md`. Follow that file, not memory of earlier discussions.
+When the owner settles one, it is recorded as an ADR in `docs/decisions/` and `docs/tabulator-plan.md` is updated to match. Follow those files, not memory of earlier discussions.
 
 ## Rules that always apply
 
 - **All scoring math lives in the tabulation utilities.** No scoring or ranking calculations inside screens, components or Supabase client calls. Changes to the utilities need tests covering edge cases (no sheets, partial sheets, ties, weights not summing to 100%).
+- **Score logic that is not a calculation is still a pure function, and lives in `src/lib/` with tests** — score input validation in `src/lib/score-input.ts`, the scoring open/closed decision in `src/lib/scoring-window.ts`. Screens call these; they do not re-implement the rule inline.
 - **Do not change existing calculation semantics** (weighted total, averaging, ranking) without an issue that explicitly asks for it.
 - Criteria weight total must not exceed 100% (the setup UI enforces this; keep any new write path consistent).
 - Keep routes in `src/app/` and everything else outside it.
@@ -108,7 +115,7 @@ When the owner settles one, they will record it in `docs/tabulator-plan.md`. Fol
 ## Ask first (comment on the issue and stop; do not guess)
 
 - Adding, removing or upgrading a dependency, including running `npx expo install --fix` or any command that changes installed versions. If approved, install with `npx expo install`, never `npm add`, and show the resulting `package.json` and lockfile changes in the PR.
-- Any change to the database schema, Supabase tables, or SQL/RLS policies. Propose the migration or policy in the PR description instead of applying it. This includes anything that changes who can read or write scores.
+- Any change to the database schema, Supabase tables, or SQL/RLS policies. Propose the migration or policy in the PR description instead of applying it. This includes anything that changes who can read or write scores. If approved, it lands as a new numbered file in `supabase/migrations/` ([ADR 0001](docs/decisions/0001-schema-file-rerunnability.md)); never edit a migration that is already merged.
 - Touching authentication, the judge join flow or join-code logic, or anything involving secrets.
 - Renaming or moving top-level folders.
 - Anything outside the scope of the assigned issue.
@@ -116,11 +123,11 @@ When the owner settles one, they will record it in `docs/tabulator-plan.md`. Fol
 
 ## Definition of done
 
-A task is **not done** until `npx expo lint`, `npx tsc --noEmit` and the tests for anything you touched all pass. If docs under `docs/` describe behavior you changed, update them in the same PR, and keep `docs/product.md` limited to what the code actually does.
+A task is **not done** until `npm run lint` (`expo lint`), `npm run typecheck` (`tsc --noEmit`) and `npm test` (Jest through `jest-expo`) all pass. CI runs those same three commands on every push and pull request (`.github/workflows/test.yml`), so a failure blocks the PR either way. If docs under `docs/` describe behavior you changed, update them in the same PR — including the feature's spec in `docs/specs/` if one covers it — and keep `docs/product.md` limited to what the code actually does.
 
 ## Secrets and safety
 
-- Never commit `.env` files, keys, keystores or tokens. Use `.env.example` for variable names only.
+- Never commit `.env` files, keys, keystores or tokens. The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` from the environment (`src/lib/supabase.ts`); the repo has no `.env.example`, so if a change needs a new variable, say so on the issue and record the name only — never a value.
 - Never write to or run destructive operations against production data. If you are unsure which Supabase project the environment points to, ask.
 - Never push to `main`. Name branches `<type>/<issue-key>-<short-kebab-slug>`, using a lowercase issue key and a type such as `docs`, `feat`, `fix`, `refactor`, `test`, or `chore` (for example, `docs/bell-5-agents-md-guidance`).
 - Never run `eas submit` or `eas update` against production. Builds and releases are done by the owner.
@@ -132,14 +139,24 @@ A task is **not done** until `npx expo lint`, `npx tsc --noEmit` and the tests f
 - Mobile UI: large tap targets, works one-handed.
 - **The app is light-mode only.** `app.json` sets `"userInterfaceStyle": "light"`, so the theme helpers in `src/hooks/use-theme.ts` and `src/constants/theme.ts` always resolve light colors. Use those helpers rather than hard-coded colors, but do not add dark-mode styling or variants as part of another task — dark mode is a roadmap candidate (`docs/tabulator-plan.md` §7), not a current capability.
 
-## Learning goal
+## Commits and pull requests
 
-The project owner is learning Expo and Supabase while building this. In every PR description, include a short **"Concepts used"** section: name each Expo, React Native or Supabase concept the change relies on (for example "RLS policy", "expo-sqlite", "Expo Router layout") and explain it in two or three plain sentences, and say why you chose that approach.
+Keep both short. A PR body is for reviewing, not teaching.
 
-## Pull request format
+**Commit message:** one line, `<type>: <what changed>`, imperative, under ~70
+characters. Add a body only when a reviewer could not otherwise tell why the
+change was made — then one or two sentences. Never summarize the diff.
 
-1. **What changed** (a few sentences)
-2. **How to verify** (commands, or manual steps in the app)
-3. **Concepts used** (see above)
-4. **Uncertainties** (anything you guessed, could not test, or found to contradict the docs)
-5. Link the issue and confirm the acceptance criteria one by one.
+**PR description:** four parts, ~15 lines total.
+
+1. **What changed** — two or three sentences.
+2. **How to verify** — the exact commands, or the steps to tap through in the app.
+3. **Risk** — what this could break, or "nothing outside <area>". One line.
+4. **Uncertainties** — anything you guessed, could not test, or found to
+   contradict the docs. Write "none" if there are none.
+
+Then link the issue and mark each acceptance criterion pass or fail, one line
+each. Do not restate the criterion.
+
+Do not add a "Concepts used" section, do not explain Expo, React Native or
+Supabase concepts, and do not list the files changed — the diff shows that.
