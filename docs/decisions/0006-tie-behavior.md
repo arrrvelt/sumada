@@ -64,7 +64,7 @@ The screen shows the tie, names it unresolved, and asks the organizer to decide 
 
 ### A standing instruction that options 2 and 3a would amend
 
-`AGENTS.md` § "Open decisions" item 5 says of the current mechanism: "The utility currently uses an optional criterion average as a secondary sort; **do not change that or extend it.**" Option 2 changes it — shared ranks alter `rankContestants`'s numbering — and option 3a extends it, by adding the configuration the parameter has never had. Either choice therefore also means updating that line in `AGENTS.md`, so the instruction matches the decision instead of forbidding it. Options 1 and 4 leave it as it stands.
+`AGENTS.md` § "Open decisions" item 5 says of the current mechanism: "The utility currently uses an optional criterion average as a secondary sort; **do not change that or extend it.**" Option 2 changes it — shared ranks alter `rankContestants`'s numbering — and option 3a extends it, by adding the configuration the parameter has never had. Either choice therefore also means updating that line in `AGENTS.md`, so the instruction matches the decision instead of forbidding it. Options 1 and 4 leave it as it stands. Whether 3b does is arguable: it adds no configuration, but it would still have step 10 start using a mechanism the instruction freezes.
 
 This is bookkeeping, not a reason to prefer an option. It is noted so the owner is not choosing something the repo's own rules still forbid. [ADR 0007](0007-results-precision-and-rounding.md) carries the same note for item 6, "keep full precision in calculations."
 
@@ -97,7 +97,7 @@ Whichever is chosen: **ties are only as common as ADR 0007 makes them.** Under f
 
 The authorization covers **this one column**. It is not a general licence to change the schema; every other schema change stays ask-first under `AGENTS.md`.
 
-### The owner's reasoning
+### The owner's reasoning, as recorded in BELL-23 and BELL-18
 
 This is the product argument for 3a over 2, not a preference, so it is recorded rather than summarized away: **this app assumes human intervention.** The organizer reopening scoring and letting judges revise is a legitimate tie-break path, and whether a contest tolerates a tie at all is the contest's own rule rather than the app's.
 
@@ -105,7 +105,13 @@ This is the product argument for 3a over 2, not a preference, so it is recorded 
 
 ### Not adopted
 
-The owner's remark that "depending on if a contest allows tied, it will retain the ranking" implies a per-event *ties allowed* flag. **That is a second schema field and is not adopted here.** It was raised with him separately; if he wants it, it rides along with 3a's column or waits.
+A remark of the owner's implies a per-event *ties allowed* flag:
+
+> depending on if a contest allows tied, it will retain the ranking
+>
+> — the owner, quoted in BELL-18's *Owner's answers, recorded* comment of 2026-12-07, which is also where the inference below is drawn from
+
+**That is a second schema field and is not adopted here.** The same comment records that it was raised with him separately; if he wants it, it rides along with 3a's column or waits. Nothing in this ADR depends on it either way — the decision above is complete without it.
 
 [ADR 0005](0005-results-completeness.md) and [ADR 0007](0007-results-precision-and-rounding.md) are Accepted alongside this one. Step 10 needed all three, and this one depends on 0007's part B: ranking compares at four decimal places, so ties are real and visible rather than hidden behind `1e-14`.
 

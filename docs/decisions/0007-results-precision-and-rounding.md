@@ -105,7 +105,11 @@ The organizer sees **two decimal places** — `96.60`. Not A2, which was the rec
 
 Calculations **keep full precision**; **ranking compares at four decimal places.**
 
-The owner confirmed this reading explicitly against B1, and it is worth saying why that confirmation mattered: his words were "full precision, ranking compared at 4", which is B3's definition and not B1's, and the two are different answers. **Excluding the `1e-14` float noise that currently decides placements is the point of the choice, not a side effect of it.** The table in the Context above — Ana's `96.60000000000001` beating Ben's `96.6` on a difference of `1.42e-14`, with the tie-break never running — is the behavior this decision exists to remove.
+The owner confirmed this reading explicitly against B1, and it is worth saying why that confirmation was needed at all. His first answer, as recorded in BELL-18's *Owner's answers, recorded* comment of 2026-12-07, was:
+
+> full precision, ranking compared at 4
+
+That is B3's definition and not B1's, and the two are different answers, so the reading was put back to him rather than guessed. He confirmed B3 in BELL-18's *Owner confirmation 1 of 3* comment of 2026-12-08. **Excluding the `1e-14` float noise that currently decides placements is the point of the choice, not a side effect of it.** The table in the Context above — Ana's `96.60000000000001` beating Ben's `96.6` on a difference of `1.42e-14`, with the tie-break never running — is the behavior this decision exists to remove.
 
 Choosing B3 also means **not** moving to B2. The screen can therefore print the same number twice at different ranks; see below.
 

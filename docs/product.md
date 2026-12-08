@@ -51,9 +51,9 @@ These are decided by the owner and recorded as ADRs. All four are now honored by
 - **Scores autosave; there is no submit step.** A score is stored as the judge enters it, and the judge can change it freely while scoring is open. There is no draft state, no per-judge submit, and no per-judge lock ([ADR 0003](decisions/0003-score-lifecycle.md)).
 - **The organizer closes scoring for the whole event**, which ends the judging period for every judge at once, and can reopen it. Closing is a property of the event, not of a judge, and it stops writes without hiding what is already stored: a judge can still read their scores for a closed event ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
 
-### Still to confirm
+### Settled rules the code does not implement yet
 
-The repository provides some starting behavior, but it does not yet implement every settled product rule:
+Every product rule the scoring flow waited on is now decided. The repository provides some starting behavior, but it does not yet implement all of them:
 
 - Criteria currently expose a weight and maximum score in the event UI. The agreed scale is enforced in the app, at the one place scores are written (`src/lib/score-input.ts`, used by the judge scoresheet), but not in the database: `scores.score` is still an unconstrained `numeric` (`supabase/migrations/0001_initial_schema.sql:51-58`), so a client that bypassed the screen could store any value. The event UI only requires a criterion maximum above 0.
 - The ranking utility averages the sheets it receives, skips contestants with no sheets, and supports an optional criterion tie-breaker. Results completeness is now decided — the organizer's close marks results final, row counts drive what is displayed, and partial sheets are held out of the average ([ADR 0005](decisions/0005-results-completeness.md), **Accepted**) — but **no code implements it yet**. The utility still averages whatever sheets it is handed and still treats an absent criterion as 0 inside a sheet it was given, so the filter that keeps partial sheets out has to come from the caller.

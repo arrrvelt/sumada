@@ -214,7 +214,7 @@ The five questions above took **six answers, not five** — question 5 is two de
 | 3, sub-choice | Which judges count toward the expected total | **Claimed judges only** — `judges.user_id is not null` |
 | 5A, sub-choice | What gets rounded — the contestant's total only, or every number a breakdown shows | **Undecided.** Carried to step 10's scoping; nobody may pick it silently |
 
-5B was answered first because it decides how often a tie occurs at all, and so how much question 4 matters.
+5B is listed first because it decides how often a tie occurs at all, and so how much question 4 matters. That is a reading order, not the order the answers arrived in.
 
 ### What is still open for step 10
 
