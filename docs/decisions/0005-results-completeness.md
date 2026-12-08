@@ -1,7 +1,7 @@
 # 0005. When are results complete, and what do missing or partial scores do to a ranking?
 
-- **Status:** Proposed
-- **Date:** 2026-12-06
+- **Status:** Accepted — option 4, with sub-question (b), counting claimed judges only
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 3 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md) and [ADR 0003](0003-score-lifecycle.md), whose accepted costs create this question; [the organizer-closed scoring spec](../specs/organizer-closed-scoring.md), which option 3 below would lean on; [ADR 0006](0006-tie-behavior.md) and [ADR 0007](0007-results-precision-and-rounding.md), the other two questions step 10 needs
 
@@ -84,10 +84,37 @@ For the "active judge" definition, **counting only claimed judges** (`judges.use
 
 ## Decision
 
-_Pending the owner's choice._
+**Option 4, with sub-question (b), counting claimed judges only.**
 
-Choosing an option here does not accept [ADR 0006](0006-tie-behavior.md) or [ADR 0007](0007-results-precision-and-rounding.md); step 10 needs all three.
+- **The organizer's close marks results *final*.** Nothing else does, and no row count does.
+- **Row counts drive what is displayed, at all times** — expected rows against present rows, per contestant and per judge — whether scoring is open or closed. If the organizer closes while rows are missing, the results screen says so and keeps saying so.
+- **A sheet counts only when it has a row for every criterion.** Partial sheets are **held out of the average** and **reported as missing**. No contestant's total is diluted by unentered criteria counted as zeros.
+- **"Every judge" means claimed judges only** — `judges.user_id is not null`. A judge who was invited and never redeemed their code is not part of the expected total.
+
+The owner confirmed the reading that option 4 is a blend: option 3 for the word *final*, option 1's row counting for everything the organizer reads.
+
+[ADR 0006](0006-tie-behavior.md) and [ADR 0007](0007-results-precision-and-rounding.md) are Accepted alongside this one. Step 10 needed all three.
 
 ## Consequences
 
-To be recorded once the decision is made. This ADR changes no code, no SQL and no screens.
+This ADR changes no code, no SQL and no screens. Everything below is follow-on work, and **none of it is done here**.
+
+### What step 10 must do (Phase 1 step 10, BELL-21)
+
+- **Filter partial sheets in the caller, before calling `contestantScore`.** A sheet is complete when it has one `scores` row per criterion for that judge and contestant. This is a filter in step 10, not a change to `src/tabulation/weighted.ts` — the utilities keep averaging whatever sheets they are handed, so the constraint in `AGENTS.md` against changing calculation semantics is untouched.
+- **Count completeness as rows, never values.** Expected rows are claimed judges × contestants × criteria; present rows are the `scores` rows that exist. No option here inspects a score value.
+- **Show a contestant with no complete sheet as "not scored yet", never as last place.** Under (b) such a contestant has no sheets to average, so `contestantScore` returns `null` and `rankContestants` drops them — the same path an unscored contestant takes today. The screen has to label that, not rank it.
+- **Word "final" and the completeness count so they cannot be read as contradicting each other.** Option 4's accepted cost is that both appear on screen at once ("final" next to "4 of 5 judges").
+
+### Its own issue, which follows from this decision and is not part of step 10
+
+- **A close-confirmation step.** Closing should *prompt*, surfacing what is missing before the close takes effect, so closing is a verified act rather than a button. This is the owner's addition in answering this ADR; it goes beyond every option written up above. It is **not** in [the organizer-closed scoring spec](../specs/organizer-closed-scoring.md) and was **deliberately not folded into PR #16**, which was mid-review against that spec. It needs its own issue.
+
+### Still undecided, and not decided here
+
+- **What a breakdown view shows**, if one is built — see [ADR 0007](0007-results-precision-and-rounding.md). Step 10's scope question, not an option in any ADR.
+
+### Documentation this decision changes
+
+- `AGENTS.md` § "Open decisions" items 3 and 4 move from open to settled.
+- `docs/tabulator-plan.md` §10 question 3 moves from open to settled.

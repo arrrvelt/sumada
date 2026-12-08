@@ -68,13 +68,13 @@ The event screen collects criterion names, weights, and maximum values. It displ
 
 ### Phase 1 direction
 
-The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. The first two rules below are settled by ADRs; the rest remain **open** until agreed and reflected in the working flow:
+The Phase 1 goal includes judge score entry and organizer results with ranking. Weighted scoring is the current calculation approach. **All five rules below are settled by ADRs**; the details are in §10 and in the ADRs themselves:
 
 - **Criterion scale:** settled. A score runs from **0 to the criterion's configured maximum**, and a judge may enter **one decimal place** (for example `8.5`). The maximum stays per criterion, as the event UI already has it. See [ADR 0002](decisions/0002-criterion-scale.md), which also records the cost of a minimum of 0: a deliberate zero and a missing score produce the same weighted total, so completeness must be judged from which score rows exist.
 - **Score editing and submission:** settled. Scores autosave as the judge enters them, there is no submit step, a judge may revise freely while scoring is open, and the organizer closes scoring for the whole event. See [ADR 0003](decisions/0003-score-lifecycle.md) and [the organizer-closed scoring spec](specs/organizer-closed-scoring.md).
-- **Completeness, and missing or partial scores:** define when results are provisional and when the organizer can treat them as complete, and whether to calculate from the scores received or wait for every judge and contestant. The utility averages the sheets it receives; that is calculation behavior, not a settled event policy. Options are written up in [ADR 0005](decisions/0005-results-completeness.md), **Proposed** — not an answer yet.
-- **Tie handling:** confirm the intended tie-break behavior and what happens when scores remain tied. The current utility applies the optional criterion as a secondary sort value. Options are written up in [ADR 0006](decisions/0006-tie-behavior.md), **Proposed**.
-- **Precision and display:** decide display rounding when the results screen is built; do not assume rounding rules from the older plan. Options are written up in [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Proposed**, which separates the displayed number of digits from the precision that decides ranking order.
+- **Completeness, and missing or partial scores:** settled. The organizer's close marks results **final**, row counts drive what is displayed at all times, and a sheet counts only when it has a row for every criterion — partial sheets are held out of the average and reported as missing. "Every judge" means claimed judges only. See [ADR 0005](decisions/0005-results-completeness.md), **Accepted**. The utilities keep averaging the sheets they are handed; the filter belongs to the caller.
+- **Tie handling:** settled. The organizer declares a tie-break criterion for the event, using the optional criterion the utility already applies as a secondary sort; where that still ties, contestants share a rank and the screen says *tied*. See [ADR 0006](decisions/0006-tie-behavior.md), **Accepted**.
+- **Precision and display:** settled. Two decimal places displayed, calculations at full precision, ranking compared at four decimal places. Do not assume rounding rules from the older plan. See [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Accepted**, which separates the displayed number of digits from the precision that decides ranking order.
 
 Do not add alternative aggregation methods, rounds, or manual result overrides to Phase 1 without a new owner decision.
 
@@ -148,7 +148,7 @@ Finish the basic online organizer-to-judge-to-results workflow in Sumada.
 ### Remaining Phase 1 work
 
 - **Step 9:** complete the judge scoresheet and its score entry flow. Its database half is in place — the `scores` table and the "Judges manage their own scores" policy (`supabase/migrations/0001_initial_schema.sql:272-294`) — and the judge screen now lists the contestants of the judge's event (`src/app/judge.tsx`). What remains is score entry: the inputs that write `scores` rows. Scoring behavior follows [ADR 0003](decisions/0003-score-lifecycle.md): autosave, no submit step, revisable while scoring is open.
-- **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps. **It is blocked on three owner decisions** — results completeness ([ADR 0005](decisions/0005-results-completeness.md)), tie behavior ([ADR 0006](decisions/0006-tie-behavior.md)) and results precision and rounding ([ADR 0007](decisions/0007-results-precision-and-rounding.md)). All three are **Proposed**, so the options are written up but nothing is decided; do not build the screen on a Proposed ADR.
+- **Step 10:** complete organizer results and ranking; the owner reports this as the last of the numbered steps. The three owner decisions it waited on are now **Accepted** — results completeness ([ADR 0005](decisions/0005-results-completeness.md)), tie behavior ([ADR 0006](decisions/0006-tie-behavior.md)) and results precision and rounding ([ADR 0007](decisions/0007-results-precision-and-rounding.md)) — so the screen can be built on them. Each ADR's Consequences name follow-on work that is deliberately not part of the screen, and §10 lists the two scoping questions that remain.
 - **Organizer-closed scoring:** the organizer can close scoring for an event and reopen it, ending the judging period for every judge at once. Added by the owner as a basic-workflow requirement and specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md). It needs a new column on `events` and a condition on the scores policy; [ADR 0001](decisions/0001-schema-file-rerunnability.md) is now **Accepted**, so that gate is cleared and both land in one new numbered migration. This is the one event-status-like capability inside Phase 1; general event statuses, dates and rounds stay deferred.
 
 ### Verification of steps 1–8
@@ -195,46 +195,48 @@ The numbered steps 1–10 are **Phase 1 steps**. Phase 0 is project and data set
 
 ### Settled for the Phase 1 scoring flow
 
-Questions 1 and 2 of the original list are no longer open; they are decided in ADRs.
+**All five questions of the original list are now decided in ADRs. None is open.** Numbering is kept from the original list, so each question keeps the number it has always had.
 
 1. **Criterion scale** — [ADR 0002](decisions/0002-criterion-scale.md), **Accepted**: a score runs from **0 to the criterion's configured maximum**, with **one decimal place** allowed (`8.5`). Decimals are optional and the maximum stays per criterion. The accepted cost of the minimum of 0 is that a deliberate zero and a missing score produce the same weighted total, so code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
 2. **Score lifecycle** — [ADR 0003](decisions/0003-score-lifecycle.md), **Accepted**: scores autosave, there is no submit step, a judge may revise while scoring is open, and the organizer closes scoring for the whole event. The close is specified in [`docs/specs/organizer-closed-scoring.md`](specs/organizer-closed-scoring.md).
+3. **Results completeness, and what missing or partial scores do** — [ADR 0005](decisions/0005-results-completeness.md), **Accepted**: option 4, with sub-question (b), counting claimed judges only. The organizer's close marks results **final**; row counts drive what is displayed at all times, including after the close; a sheet counts only when it has a row for every criterion, and partial sheets are **held out of the average** and reported as missing; **"every judge" means claimed judges only** (`judges.user_id is not null`). **Constraint that still binds any implementation:** completeness is defined by **which `scores` rows exist**, not by inspecting score values. [ADR 0002](decisions/0002-criterion-scale.md) sets the minimum score at 0, so a value of 0 cannot be read as "not scored", and [ADR 0003](decisions/0003-score-lifecycle.md) adds no per-judge submit to read instead. The database keeps the distinction — one row per judge, contestant and criterion (`supabase/migrations/0001_initial_schema.sql:51-58`) — so an unentered score has no row at all.
+4. **Tie behavior on the results screen** — [ADR 0006](decisions/0006-tie-behavior.md), **Accepted**: option 3a with option 2 as the fallback ("3a then 2"). The organizer declares a tie-break criterion for the event; where that still ties, contestants **share a rank and the screen says *tied***. The owner has authorized the one schema change this needs, a nullable tie-break criterion reference on `events`, as a new numbered migration.
+5. **Results precision and display rounding** — [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Accepted**: **A3 + B3**. Two decimal places displayed; calculations keep full precision and **ranking compares at four decimal places**. The question was two decisions and was answered as two.
 
-### Still open for the Phase 1 scoring flow
+The five questions above took **six answers, not five** — question 5 is two decisions — **and raised two further sub-choices**, which the earlier count of "four answers" did not flag. In the order worth reading them:
 
-Numbering is kept from the original list, so these three questions keep the numbers they have always had.
-
-All three now have an ADR with options written up and **Status: Proposed**, waiting on the owner. **A Proposed ADR is not an answer** — these questions stay open until the owner chooses and the ADR is set to Accepted. **Step 10 — organizer results and ranking — needs all three decided**, and questions 4 and 5 are coupled: how often a tie occurs depends on the precision that decides ranking order.
-
-3. When are results complete, and how should missing or partial scores affect rankings? See [ADR 0005](decisions/0005-results-completeness.md), **Proposed**. **Constraint on any answer:** completeness must be defined by **which `scores` rows exist**, not by inspecting score values. [ADR 0002](decisions/0002-criterion-scale.md) sets the minimum score at 0, so a value of 0 cannot be read as "not scored", and [ADR 0003](decisions/0003-score-lifecycle.md) adds no per-judge submit to read instead. The database keeps the distinction — one row per judge, contestant and criterion (`supabase/migrations/0001_initial_schema.sql:51-58`) — so an unentered score has no row at all.
-4. What tie behavior should the organizer results screen show? See [ADR 0006](decisions/0006-tie-behavior.md), **Proposed**.
-5. How should results be rounded for display? See [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Proposed**. That ADR splits the question in two: how many digits the organizer sees, and what precision decides ranking order. They are separate decisions.
-
-The three questions above take **four** answers, because question 5 is two decisions. In the order worth reading them:
-
-| # | Answer needed | Where the options are |
+| # | Answer needed | Decided |
 |---|---|---|
-| 5B | What precision decides ranking order — full precision, display precision, or a fixed finer precision | [ADR 0007](decisions/0007-results-precision-and-rounding.md) part B |
-| 4 | What the screen shows on a tie | [ADR 0006](decisions/0006-tie-behavior.md) |
-| 5A | How many digits the organizer sees | [ADR 0007](decisions/0007-results-precision-and-rounding.md) part A |
-| 3 | When results are complete, and what a partially filled sheet counts as | [ADR 0005](decisions/0005-results-completeness.md) — an option, plus its sub-question |
+| 5B | What precision decides ranking order | **B3** — four decimal places, calculations at full precision ([ADR 0007](decisions/0007-results-precision-and-rounding.md) part B) |
+| 4 | What the screen shows on a tie | **3a then 2** — declared tie-break criterion, shared rank and *tied* as the fallback ([ADR 0006](decisions/0006-tie-behavior.md)) |
+| 5A | How many digits the organizer sees | **A3** — two decimal places ([ADR 0007](decisions/0007-results-precision-and-rounding.md) part A) |
+| 3 | When results are complete, and what a partially filled sheet counts as | **Option 4 with sub-question (b)** ([ADR 0005](decisions/0005-results-completeness.md)) |
+| 3, sub-choice | Which judges count toward the expected total | **Claimed judges only** — `judges.user_id is not null` |
+| 5A, sub-choice | What gets rounded — the contestant's total only, or every number a breakdown shows | **Undecided.** Carried to step 10's scoping; nobody may pick it silently |
 
-5B comes first because it decides how often a tie occurs at all, and so how much question 4 matters.
+5B was answered first because it decides how often a tie occurs at all, and so how much question 4 matters.
 
-These questions block only step 10; nothing else in the documented direction waits on them, and organizer-closed scoring is free to proceed. When the owner decides each one, set its ADR to Accepted with the chosen option, update the entry above, and update the product and roadmap summaries to match.
+### What is still open for step 10
+
+**Step 10 is no longer blocked by an ADR.** Two narrower things are open, and neither is an ADR option:
+
+- **What gets rounded** — the sub-choice in the table above. It is a decision the owner has not made, so the rule in `AGENTS.md` applies: raise it, do not assume it.
+- **Whether a breakdown view is built.** A3 + B3 ranks on finer precision than it displays, so two contestants can both print `96.60` and hold ranks 1 and 2 on a real gap. Whether the organizer gets a breakdown that explains such an order is step 10's scope question.
+
+Both belong to step 10's scoping. Organizer-closed scoring was never blocked by any of this.
 
 ### Technical decisions
 
-Architecture decisions are recorded as ADRs in `docs/decisions/`. **Three ADRs are Proposed and awaiting the owner — 0005, 0006 and 0007, listed below.** ADRs 0001 to 0004 are Accepted, so they can be built on; nothing may be built on a Proposed one.
+Architecture decisions are recorded as ADRs in `docs/decisions/`. **All seven are Accepted**, so all seven can be built on. Nothing may be built on a Proposed ADR, and there is no Proposed ADR at present.
 
 1. [How the schema file should be structured](decisions/0001-schema-file-rerunnability.md) — **Accepted**: the file moves to `supabase/migrations/0001_initial_schema.sql` unchanged, and every later change is a new numbered migration (`NNNN_<short_snake_case_description>.sql`). Nothing appends to the initial file again. This clears the gate on both schema changes Phase 1 needs. The move has been performed (BELL-13), and the paths cited in these docs point at the new file.
 2. [Criterion scale](decisions/0002-criterion-scale.md) — **Accepted**: 0 to the criterion's maximum, one decimal place.
 3. [Score lifecycle](decisions/0003-score-lifecycle.md) — **Accepted**: autosave, no submit step, organizer closes scoring for the event.
 4. [What the event room code is for](decisions/0004-event-room-code-purpose.md) — **Accepted**: stop displaying it, keep the column. No schema change, and the generation and its collision handling stay as they are.
-5. [When results are complete, and what missing or partial scores do to a ranking](decisions/0005-results-completeness.md) — **Proposed**, open question 3. Options run from ranking whatever rows exist and labelling it provisional, through requiring the full judge × contestant × criterion grid, to tying "final" to the organizer's close. A sub-question every option but one has to answer: what a partially filled sheet counts as.
-6. [Tie behavior on the results screen](decisions/0006-tie-behavior.md) — **Proposed**, open question 4. Options: leave today's silent distinct ranks, share a rank and show the tie, configure the existing optional tie-break criterion, or mark the tie unresolved for the organizer to settle.
-7. [Results precision and display rounding](decisions/0007-results-precision-and-rounding.md) — **Proposed**, open question 5. Two separate answers are needed: how many digits are displayed, and what precision decides ranking order.
+5. [When results are complete, and what missing or partial scores do to a ranking](decisions/0005-results-completeness.md) — **Accepted**, question 3: option 4 with sub-question (b), claimed judges only. The organizer's close marks results final, row counts drive what is shown, and partial sheets are held out of the average. Its Consequences name a close-confirmation step as its own issue.
+6. [Tie behavior on the results screen](decisions/0006-tie-behavior.md) — **Accepted**, question 4: option 3a with option 2 as the fallback. A per-event tie-break criterion, and a shared rank marked *tied* where that still ties. Needs a nullable `events` column, authorized by the owner, as a new numbered migration; the shared-rank numbering is its own issue.
+7. [Results precision and display rounding](decisions/0007-results-precision-and-rounding.md) — **Accepted**, question 5: A3 + B3. Two decimal places displayed, full-precision calculation, ranking compared at four decimal places. The comparator change is its own issue. "What gets rounded" is left undecided on purpose.
 
-ADRs 0005, 0006 and 0007 are all needed by Phase 1 step 10, and 0006 depends on the ranking-precision half of 0007. Nothing in step 10 should be built before the owner decides them.
+All three were needed by Phase 1 step 10, and 0006 depended on the ranking-precision half of 0007. **That gate is now clear**; what remains before step 10 is built is the scoping in "What is still open for step 10" above, plus the follow-on issues each ADR's Consequences name.
 
 If a new technical question comes up, add it here as a new ADR with **Status: Proposed** and do not build on it until the owner decides.

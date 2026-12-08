@@ -22,15 +22,17 @@ The steps 1–8 check was code inspection only: nobody ran the app, walked the s
 - Offline score storage and synchronization, plus pre-launch hardening, are scheduled after Phase 1.
 - The attached plan's local-network/hotspot mode, multiple rounds, alternative scoring formats, PDF exports, projector/leaderboard view, organizations, billing, and localization remain roadmap candidates. They are not Phase 1 tasks and should be reconsidered after the basic workflow is proven.
 
-## Decisions still needed for the basic workflow
+## Decisions for the basic workflow
 
-These are the details behind the earlier request for owner input; they are narrower than the initial list. Each now has an ADR with options written up and **Status: Proposed** — the owner has not chosen yet, so all three are still open, and step 10 needs all three.
+**Every decision the basic workflow waited on is now settled.** The three that step 10 needed were answered by the owner and are recorded as Accepted ADRs:
 
-- **Results completeness:** decide whether rankings use available scores or wait for all judges and contestants, and when the organizer may treat results as final. Current utility behavior averages the sheets supplied, so that behavior alone should not be mistaken for an event policy. With no per-judge submit (ADR 0003), nothing in the data marks a judge as finished, and with a minimum score of 0 ([ADR 0002](decisions/0002-criterion-scale.md)) a zero cannot be read as "not scored" — so the answer has to be expressed in terms of which score rows exist. Options: [ADR 0005](decisions/0005-results-completeness.md), **Proposed**.
-- **Tie behavior** on the results screen. Options: [ADR 0006](decisions/0006-tie-behavior.md), **Proposed**.
-- **Display rounding, and the precision that decides ranking order** — two separate decisions. Options: [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Proposed**.
+- **Results completeness:** settled — the organizer's close marks results **final**; row counts drive what is displayed at all times; a sheet counts only when it has a row for every criterion, so partial sheets are held out of the average and reported as missing; "every judge" means claimed judges only. The answer is expressed in terms of which score rows exist, as it had to be: with no per-judge submit (ADR 0003) nothing in the data marks a judge as finished, and with a minimum score of 0 ([ADR 0002](decisions/0002-criterion-scale.md)) a zero cannot be read as "not scored". [ADR 0005](decisions/0005-results-completeness.md), **Accepted**.
+- **Tie behavior** on the results screen: settled — the organizer declares a tie-break criterion for the event, and where that still ties contestants share a rank and the screen says *tied*. [ADR 0006](decisions/0006-tie-behavior.md), **Accepted**.
+- **Display rounding, and the precision that decides ranking order** — two separate decisions, both answered: two decimal places displayed, calculations at full precision, ranking compared at four decimal places. [ADR 0007](decisions/0007-results-precision-and-rounding.md), **Accepted**.
 
-Decided since:
+One sub-choice is deliberately left open: **what gets rounded** — the contestant's total only, or every number a breakdown shows. It is carried to step 10's scoping, along with whether a breakdown view is built at all. Neither is an ADR question; see `docs/tabulator-plan.md` §10.
+
+Decided earlier:
 
 - **Scoring lifecycle:** settled — autosave, no submit step, judges may revise while scoring is open, and the organizer closes scoring for the event ([ADR 0003](decisions/0003-score-lifecycle.md), [spec](specs/organizer-closed-scoring.md)).
 - **Criterion scale:** settled — a score runs from 0 to the criterion's configured maximum, with one decimal place allowed ([ADR 0002](decisions/0002-criterion-scale.md)).
@@ -46,9 +48,9 @@ Other earlier questions are resolved or deferred by the current direction:
 - **Offline sync:** explicitly later-phase work, after proving the basic online workflow.
 - **Persistence:** SQLite via `expo-sqlite`; Drizzle is removed from the architecture.
 
-Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). The first four — [0001](decisions/0001-schema-file-rerunnability.md) schema file structure, [0002](decisions/0002-criterion-scale.md) criterion scale, [0003](decisions/0003-score-lifecycle.md) score lifecycle, [0004](decisions/0004-event-room-code-purpose.md) event room code — are **Accepted** and can be built on.
+Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). All seven are **Accepted** and can be built on: [0001](decisions/0001-schema-file-rerunnability.md) schema file structure, [0002](decisions/0002-criterion-scale.md) criterion scale, [0003](decisions/0003-score-lifecycle.md) score lifecycle, [0004](decisions/0004-event-room-code-purpose.md) event room code, [0005](decisions/0005-results-completeness.md) results completeness, [0006](decisions/0006-tie-behavior.md) tie behavior, and [0007](decisions/0007-results-precision-and-rounding.md) results precision and rounding. There is no Proposed ADR at present.
 
-Three are **Proposed and awaiting the owner**: [0005](decisions/0005-results-completeness.md) results completeness, [0006](decisions/0006-tie-behavior.md) tie behavior, and [0007](decisions/0007-results-precision-and-rounding.md) results precision and rounding. They cover the three open questions above. **Step 10 — organizer results and ranking — is blocked on all three**, and nothing may be built on a Proposed ADR. Organizer-closed scoring is not blocked by them.
+**Step 10 — organizer results and ranking — is no longer blocked by a decision.** Each of 0005, 0006 and 0007 names follow-on work in its Consequences that is deliberately separate from the screen: `rankContestants`' comparator change, the shared-rank numbering, a nullable tie-break criterion column on `events` (authorized, as a new numbered migration), and a close-confirmation step.
 
 ## Implementation constraints
 

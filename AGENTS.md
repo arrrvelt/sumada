@@ -88,21 +88,20 @@ Phase 1 is finishing the online organizer-to-judge-to-results flow. Check `docs/
 
 ## Open decisions: never invent behavior
 
-These are not settled. If an issue depends on one, **stop and comment on the issue** with the options and a recommendation. Do not pick silently or hard-code an assumption.
+If an issue depends on something not settled, **stop and comment on the issue** with the options and a recommendation. Do not pick silently or hard-code an assumption.
 
-Two of the original six are now settled and binding. Follow the ADR; do not reopen them:
+**All six of the original decisions are now settled and binding.** Follow the ADR; do not reopen them. The numbers below keep their original positions, so a reference to a decision number stays valid:
 
-- **Criterion scale:** 0 to the criterion's own maximum, with one decimal place allowed ([ADR 0002](docs/decisions/0002-criterion-scale.md), Accepted). A score of 0 is legal, so an unentered score is an absent `scores` row, never a 0 — code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
-- **Score lifecycle:** autosave with no submit step, revisable by the judge while scoring is open, and the organizer closes scoring for the whole event and can reopen it ([ADR 0003](docs/decisions/0003-score-lifecycle.md), Accepted; [spec](docs/specs/organizer-closed-scoring.md)).
+1. **Criterion scale:** 0 to the criterion's own maximum, with one decimal place allowed ([ADR 0002](docs/decisions/0002-criterion-scale.md), Accepted). A score of 0 is legal, so an unentered score is an absent `scores` row, never a 0 — code that loads scores for tabulation must keep row presence rather than filling absent criteria with 0.
+2. **Score lifecycle:** autosave with no submit step, revisable by the judge while scoring is open, and the organizer closes scoring for the whole event and can reopen it ([ADR 0003](docs/decisions/0003-score-lifecycle.md), Accepted; [spec](docs/specs/organizer-closed-scoring.md)).
+3. **When results count as complete or provisional:** the organizer's close marks them **final**; row counts drive what is displayed at all times, including after the close ([ADR 0005](docs/decisions/0005-results-completeness.md), Accepted — option 4). Completeness is counted from which `scores` rows exist, never from score values, and **"every judge" means claimed judges only** (`judges.user_id is not null`).
+4. **How missing or partial scores affect rankings:** a sheet counts only when it has a row for every criterion. Partial sheets are **held out of the average** and reported as missing ([ADR 0005](docs/decisions/0005-results-completeness.md), sub-question b). That filter belongs to the caller, not to the tabulation utilities. A contestant with no complete sheet is shown as "not scored yet", never as last place.
+5. **Tie behavior shown to the organizer:** the organizer declares a tie-break criterion for the event; where that still ties, contestants **share a rank and the screen says *tied*** ([ADR 0006](docs/decisions/0006-tie-behavior.md), Accepted — option 3a with option 2 as the fallback). This supersedes the earlier instruction not to change or extend the optional-criterion secondary sort: the decision **extends** it with the per-event configuration it never had, and the shared-rank fallback **changes** `rankContestants`' numbering. Neither is yours to do inside another task — each needs its own issue that asks for it, with tests. The owner has authorized the one schema change this needs: a nullable tie-break criterion reference on `events`, landing as a new numbered migration. What the rank after a shared rank is (1, 1, 3 or 1, 1, 2) is **not** decided.
+6. **Display rounding, and the precision that decides ranking:** two decimal places displayed; calculations keep **full precision** and **ranking compares at four decimal places** ([ADR 0007](docs/decisions/0007-results-precision-and-rounding.md), Accepted — A3 + B3). Excluding float noise of the `1e-14` kind from placement decisions is the point of that choice. The comparator change is its own issue, with tests covering mathematically-equal totals that differ in floating point, and ties at exactly four decimal places.
 
-Still open. Each has an ADR in `docs/decisions/` with the options written up and **Status: Proposed** — options, not permission to build. The numbers below keep their original positions, so a reference to a decision number stays valid:
+**One sub-choice is still open**, and the rule at the top of this section applies to it: **what gets rounded** for display — the contestant's total only, or also any per-judge or per-criterion number a breakdown view shows ([ADR 0007](docs/decisions/0007-results-precision-and-rounding.md) part A). It is carried to step 10's scoping. Do not pick it silently.
 
-3. When results count as complete or provisional.
-4. How missing or partial scores affect rankings.
-5. Tie behavior shown to the organizer. (The utility currently uses an optional criterion average as a secondary sort; do not change that or extend it.)
-6. Display rounding. Do not add rounding rules; keep full precision in calculations.
-
-When the owner settles one, it is recorded as an ADR in `docs/decisions/` and `docs/tabulator-plan.md` is updated to match. Follow those files, not memory of earlier discussions.
+When the owner settles a new question, it is recorded as an ADR in `docs/decisions/` and `docs/tabulator-plan.md` is updated to match. Follow those files, not memory of earlier discussions.
 
 ## Rules that always apply
 
