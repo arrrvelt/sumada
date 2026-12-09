@@ -50,7 +50,7 @@ Other earlier questions are resolved or deferred by the current direction:
 
 Decisions are recorded as ADRs in [`docs/decisions/`](decisions/). All seven are **Accepted** and can be built on: [0001](decisions/0001-schema-file-rerunnability.md) schema file structure, [0002](decisions/0002-criterion-scale.md) criterion scale, [0003](decisions/0003-score-lifecycle.md) score lifecycle, [0004](decisions/0004-event-room-code-purpose.md) event room code, [0005](decisions/0005-results-completeness.md) results completeness, [0006](decisions/0006-tie-behavior.md) tie behavior, and [0007](decisions/0007-results-precision-and-rounding.md) results precision and rounding. There is no Proposed ADR at present.
 
-**Step 10 — organizer results and ranking — is no longer blocked by a decision.** Each of 0005, 0006 and 0007 names follow-on work in its Consequences that is deliberately separate from the screen: `rankContestants`' comparator change, the shared-rank numbering, a nullable tie-break criterion column on `events` (authorized, as a new numbered migration), and a close-confirmation step.
+**Step 10 — organizer results and ranking — is no longer blocked by a decision.** Each of 0005, 0006 and 0007 names follow-on work in its Consequences that is deliberately separate from the screen: `rankContestants`' comparator change, the shared-rank numbering, and a close-confirmation step. The nullable tie-break criterion column on `events` is **done** — `supabase/migrations/0003_add_events_tie_break_criterion.sql`, with the organizer's choice on the event screen — so the configuration behind `rankContestants`' `tieBreakerId` now exists; passing it to a ranking is still its own issue.
 
 ## Implementation constraints
 
