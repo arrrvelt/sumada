@@ -1,6 +1,6 @@
 # Organizer-closed scoring
 
-- **Status:** Built (BELL-20). Phase 1. The schema half is `supabase/migrations/0002_add_events_scoring_closed.sql`, the screens are `src/app/event/[id].tsx` and `src/app/judge/[contestantId].tsx`, and `supabase/tests/0002_scoring_closed.sql` proves the database rule. Neither screen has been walked on a device.
+- **Status:** Built (BELL-20). Phase 1. The schema half is `supabase/migrations/0002_add_events_scoring_closed.sql`, the screens are `src/app/event/[id].tsx` and `src/app/judge/[contestantId].tsx`, and `supabase/tests/0002_scoring_closed.sql` proves the database rule. The close-confirmation step below was added afterwards (BELL-26): `src/lib/score-completeness.ts` counts what is scored and `src/components/close-scoring-confirmation.tsx` presents it. Neither screen has been walked on a device.
 - **Date:** 2026-12-05
 - **Decided by:** [ADR 0003 — score lifecycle](../decisions/0003-score-lifecycle.md)
 - **Was blocked by:** [ADR 0001 — `supabase/migrations/0001_initial_schema.sql` structure](../decisions/0001-schema-file-rerunnability.md), now **Accepted**. That gate is cleared; this spec is ready to be built.
@@ -23,6 +23,18 @@ This supersedes one line of an earlier deferral. `docs/tabulator-plan.md` and `d
 - The organizer can reopen scoring for the same event. Close is not one-way: a judge reporting a typo after the close is the ordinary case, not an exception, and a close with no undo would force the organizer to work around the app.
 - Closing and reopening apply to the event as a whole. There is no per-judge close, and no per-judge submit (ADR 0003).
 - Only the event's organizer can close or reopen it. A judge cannot.
+
+### Confirming a close
+
+Added after the rest of this spec was built, from the owner's answer to [ADR 0005](../decisions/0005-results-completeness.md): closing should be a verified act rather than a button (BELL-26).
+
+- Closing prompts first. The organizer sees what is and is not scored before the close is written.
+- Completeness is counted from **which `scores` rows exist**, never from score values. The minimum score is 0 ([ADR 0002](../decisions/0002-criterion-scale.md)), so a stored 0 is a real score and a contestant scored 0 throughout is fully scored.
+- Expected sheets are **claimed judges only** (`judges.user_id is not null`) against contestants. A judge who was invited and never redeemed their code is reported as not joined, never as missing.
+- A sheet counts only when it has a row for every criterion. A sheet missing one criterion is reported as missing, not as partly counted.
+- The organizer can confirm from an incomplete state — completeness never blocks the close, because whether to stop waiting is their call. Cancelling writes nothing and leaves scoring open.
+- Reopening does not prompt. It takes nothing away and is already reversible.
+- If the check itself fails, the prompt says so and the organizer can still close. A network error is not a reason to trap the event open.
 
 ### While scoring is closed
 
@@ -62,6 +74,13 @@ Each box marked "database" was checked by running `supabase/tests/0002_scoring_c
 - [x] One organizer closing their event has no effect on any other event, and no effect on a single judge in isolation. (database)
 - [x] A judge cannot close or reopen scoring for an event. (database)
 - [x] The schema change lands as one new numbered migration under [ADR 0001](../decisions/0001-schema-file-rerunnability.md), not as an addition to the initial schema file, and `docs/product.md` records the behavior once it works.
+
+Added with the close-confirmation step (BELL-26). The completeness rule is covered by unit tests (`src/lib/score-completeness.test.ts`); the prompt itself was checked by reading the code.
+
+- [x] Closing scoring presents a confirmation showing what is scored and what is missing, before the close is written.
+- [x] Completeness is computed from row presence only, so a contestant scored 0 across the board reads as fully scored. (unit tests)
+- [x] An unclaimed judge is not counted as missing, and a sheet missing one criterion is. (unit tests)
+- [x] The organizer can proceed from an incomplete state, and cancelling writes nothing.
 
 ## Out of scope
 
