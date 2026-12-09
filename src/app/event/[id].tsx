@@ -2,8 +2,13 @@ import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Button, ScrollView, StyleSheet, TextInput } from "react-native";
 
+import {
+  CloseScoringCheck,
+  CloseScoringConfirmation,
+} from "@/components/close-scoring-confirmation";
 import { ThemedText } from "@/components/themed-text";
 import { generateRoomCode } from "@/lib/room-code";
+import { scoreCompleteness, ScoreRowRef } from "@/lib/score-completeness";
 import {
   ScoringWindow,
   scoringWindowOf,
@@ -33,6 +38,8 @@ export default function EventScreen() {
   const [newJudge, setNewJudge] = useState("");
   const [scoring, setScoring] = useState<ScoringWindow>(UNKNOWN_SCORING_WINDOW);
   const [changingScoring, setChangingScoring] = useState(false);
+  // Non-null while the organizer is being asked to confirm a close.
+  const [closeCheck, setCloseCheck] = useState<CloseScoringCheck | null>(null);
 
   let totalWeight = 0;
   for (const c of criteria) {
@@ -56,7 +63,7 @@ export default function EventScreen() {
   // Closing ends the judging period for every judge of this event at once;
   // reopening lets them write again. Close is deliberately reversible: a judge
   // reporting a typo afterwards is the ordinary case (ADR 0003).
-  async function changeScoring(close: boolean) {
+  async function changeScoring(close: boolean): Promise<boolean> {
     setChangingScoring(true);
     const { data, error } = await supabase
       .from("events")
@@ -71,9 +78,69 @@ export default function EventScreen() {
         close ? "Could not close scoring" : "Could not reopen scoring",
         error.message,
       );
-      return;
+      return false;
     }
     setScoring(scoringWindowOf(data.scoring_closed_at));
+    return true;
+  }
+
+  // Closing is a verified act, not a button: the organizer sees what is and is
+  // not scored first (ADR 0005). Reopening needs no prompt — it takes nothing
+  // away. Nothing is written until the organizer confirms.
+  async function askToClose() {
+    setCloseCheck({ kind: "checking" });
+    setCloseCheck(await checkCompleteness());
+  }
+
+  async function confirmClose() {
+    if (await changeScoring(true)) {
+      setCloseCheck(null);
+    }
+  }
+
+  // Read fresh rather than from what the screen loaded on focus: a judge may
+  // have joined or entered a score since, and the whole point of the prompt is
+  // to show where scoring stands at the moment of the close.
+  async function checkCompleteness(): Promise<CloseScoringCheck> {
+    const [judgeRows, contestantRows, criterionRows] = await Promise.all([
+      supabase.from("judges").select("id, name, user_id").eq("event_id", id),
+      supabase.from("contestants").select("id, name").eq("event_id", id),
+      supabase.from("criteria").select("id").eq("event_id", id),
+    ]);
+
+    const loadError =
+      judgeRows.error?.message ??
+      contestantRows.error?.message ??
+      criterionRows.error?.message;
+    if (loadError) {
+      return { kind: "failed", reason: loadError };
+    }
+
+    const contestantIds = (contestantRows.data ?? []).map((c) => c.id);
+    // `scores` has no event column, so the rows are read by contestant. Only
+    // the triple is selected: completeness is which rows exist, never a score
+    // value (ADR 0005).
+    let scores: ScoreRowRef[] = [];
+    if (contestantIds.length > 0) {
+      const { data, error } = await supabase
+        .from("scores")
+        .select("judge_id, contestant_id, criterion_id")
+        .in("contestant_id", contestantIds);
+      if (error) {
+        return { kind: "failed", reason: error.message };
+      }
+      scores = data ?? [];
+    }
+
+    return {
+      kind: "ready",
+      completeness: scoreCompleteness({
+        judges: judgeRows.data ?? [],
+        contestants: contestantRows.data ?? [],
+        criteria: criterionRows.data ?? [],
+        scores,
+      }),
+    };
   }
 
   async function loadContestants() {
@@ -216,11 +283,21 @@ export default function EventScreen() {
           </ThemedText>
           <Button
             title={scoring.kind === "open" ? "Close scoring" : "Reopen scoring"}
-            disabled={changingScoring}
-            onPress={() => changeScoring(scoring.kind === "open")}
+            disabled={changingScoring || closeCheck !== null}
+            onPress={() =>
+              scoring.kind === "open" ? askToClose() : changeScoring(false)
+            }
           />
         </>
       )}
+      {closeCheck ? (
+        <CloseScoringConfirmation
+          check={closeCheck}
+          closing={changingScoring}
+          onCancel={() => setCloseCheck(null)}
+          onConfirm={confirmClose}
+        />
+      ) : null}
       <ThemedText type="subtitle">Criteria</ThemedText>
       {criteria.map((c) => (
         <ThemedText key={c.id}>
