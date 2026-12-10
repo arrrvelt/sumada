@@ -1,7 +1,7 @@
 # 0006. What does the organizer's results screen show when two contestants tie?
 
 - **Status:** Accepted — option 3a, with option 2 as the fallback ("3a then 2")
-- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted)
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted), 2026-12-10 (amended: the shared-rank numbering)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 4 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which chose one decimal place partly to make ties rarer; [ADR 0007](0007-results-precision-and-rounding.md), which decides what counts as equal in the first place and so bounds this question; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
@@ -41,7 +41,7 @@ Every contestant gets their own rank number. Where totals are equal, the optiona
 
 ### 2. Shared rank, displayed as a tie
 
-Equal totals share a rank: 1, 1, 3 (or 1, 1, 2 — say which). The screen marks it as a tie. No tie-break criterion.
+Equal totals share a rank: 1, 1, 3 (or 1, 1, 2 — say which). The screen marks it as a tie. No tie-break criterion. (The owner answered that sub-question on 2026-12-10; the Decision section below carries the answer.)
 
 - **For:** it prints the truth. Two contestants scored the same, so the results say so, and nothing invents a winner the scores do not support. It is also the least to explain to an organizer, and it is what most scoring sheets do.
 - **Against:** it hands the organizer an unranked first place at the moment they need to announce one, with no help from the app. It needs a change to the `rank` numbering in `rankContestants`, which is a calculation-semantics change and so needs its own issue (`AGENTS.md`) — unless step 10 groups equal scores itself for display, which it can only do if it knows what "equal" means, i.e. after ADR 0007. Shared ranks also need a rule for what the next rank is.
@@ -86,6 +86,7 @@ Whichever is chosen: **ties are only as common as ADR 0007 makes them.** Under f
 
 - **The organizer declares a tie-break criterion for the event**, before the event, on a criterion they picked.
 - **Where that still ties, the contestants share a rank and the screen says *tied*.** Option 2 is not an alternative that was passed over; it is the second half of this decision, and it is what the screen shows whenever the tie-break criterion does not separate two contestants.
+- **A shared rank is numbered densely: 1, 1, 2.** The next distinct total takes the immediately following number, so ranks stay consecutive and no place is ever skipped. Totals of 100, 95, 95, 90 rank as **1, 2, 2, 3** — not 1, 2, 2, 4. Option 2 asked which numbering to use and the question stayed open past the acceptance; the owner settled it on 2026-12-10, and the Consequences section records who decided it and why.
 
 ### The schema change is authorized
 
@@ -126,7 +127,10 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 ### Its own issue: the shared-rank fallback
 
 - **`rankContestants` has to stop numbering every contestant distinctly.** Today its last line is `ranked.map((item, index) => ({ ...item, rank: index + 1 }))`, so two contestants on the same total take ranks 1 and 2. Shared ranks are a change to its numbering, which is calculation semantics and so needs an issue that asks for it (`AGENTS.md`), with tests. The alternative noted in option 2 — step 10 grouping equal scores for display without touching the utility — is open to whoever takes that issue.
-- **What the rank after a shared rank is — 1, 1, 3 or 1, 1, 2 — is not decided.** Option 2 asked which and the owner did not answer, so this ADR records no answer. It has to be settled on that issue before the fallback is built.
+- **The rank after a shared rank is the immediately following number — dense ranking, 1, 1, 2.** Option 2 asked whether it should be 1, 1, 3 or 1, 1, 2 and the question was still open when this ADR was accepted. It is now settled: the **project owner** chose it in chat on **2026-12-10**, with the two put to him as option A (1, 1, 3, standard competition ranking) and option B (1, 1, 2, dense ranking). He chose **option B**.
+  - **His reasoning, recorded because it is the product argument and not a preference:** every place from first down is always filled, so an organizer announcing results never has to explain a missing second place. Standard competition ranking leaves gaps — two contestants tied for first and the next one is third — and that gap is something the organizer has to explain in front of an audience, for no gain on screen.
+  - **Worked example:** totals of 100, 95, 95, 90 rank as **1, 2, 2, 3**. Under the rejected option A they would have been 1, 2, 2, 4.
+  - The issue that builds the fallback **implements this rule rather than deciding it**. What counts as equal in the first place is [ADR 0007](0007-results-precision-and-rounding.md) part B: totals are compared at four decimal places.
 
 ### Its own issue: feeding the criterion in
 
@@ -142,3 +146,4 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 - `AGENTS.md` § "Open decisions" item 5 said of the existing mechanism "do not change that or extend it." 3a extends it and the option 2 fallback changes it, so that line is amended in the same PR as this acceptance.
 - `docs/tabulator-plan.md` §10 question 4 moves from open to settled.
+- The 2026-12-10 amendment above carried the dense-ranking answer into the same two files — `AGENTS.md` item 5 no longer calls the numbering undecided, and `docs/tabulator-plan.md`'s ADR 0006 entry names it — and, at the owner's request, into `docs/roadmap.md`'s tie-behavior summary.
