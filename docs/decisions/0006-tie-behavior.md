@@ -146,4 +146,4 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 - `AGENTS.md` § "Open decisions" item 5 said of the existing mechanism "do not change that or extend it." 3a extends it and the option 2 fallback changes it, so that line is amended in the same PR as this acceptance.
 - `docs/tabulator-plan.md` §10 question 4 moves from open to settled.
-- The 2026-12-10 amendment above carried the dense-ranking answer into the same two files: `AGENTS.md` item 5 no longer calls the numbering undecided, and `docs/tabulator-plan.md`'s ADR 0006 entry names it.
+- The 2026-12-10 amendment above carried the dense-ranking answer into the same two files — `AGENTS.md` item 5 no longer calls the numbering undecided, and `docs/tabulator-plan.md`'s ADR 0006 entry names it — and, at the owner's request, into `docs/roadmap.md`'s tie-behavior summary.
