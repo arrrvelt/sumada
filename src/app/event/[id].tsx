@@ -1,12 +1,21 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Button, ScrollView, StyleSheet, TextInput } from "react-native";
+import {
+  Alert,
+  Button,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+} from "react-native";
 
 import {
   CloseScoringCheck,
   CloseScoringConfirmation,
 } from "@/components/close-scoring-confirmation";
 import { ThemedText } from "@/components/themed-text";
+import { Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 import { generateRoomCode } from "@/lib/room-code";
 import { scoreCompleteness, ScoreRowRef } from "@/lib/score-completeness";
 import {
@@ -15,6 +24,13 @@ import {
   UNKNOWN_SCORING_WINDOW,
 } from "@/lib/scoring-window";
 import { supabase } from "@/lib/supabase";
+import {
+  isDeclaredCriterion,
+  isNoTieBreakDeclared,
+  TieBreak,
+  tieBreakOf,
+  UNKNOWN_TIE_BREAK,
+} from "@/lib/tie-break";
 
 type ContestantRow = { id: string; name: string };
 type CriterionRow = { id: string; name: string; weight: number; max: number };
@@ -40,6 +56,8 @@ export default function EventScreen() {
   const [changingScoring, setChangingScoring] = useState(false);
   // Non-null while the organizer is being asked to confirm a close.
   const [closeCheck, setCloseCheck] = useState<CloseScoringCheck | null>(null);
+  const [tieBreak, setTieBreak] = useState<TieBreak>(UNKNOWN_TIE_BREAK);
+  const [changingTieBreak, setChangingTieBreak] = useState(false);
 
   let totalWeight = 0;
   for (const c of criteria) {
@@ -49,7 +67,7 @@ export default function EventScreen() {
   async function loadEvent() {
     const { data, error } = await supabase
       .from("events")
-      .select("name, scoring_closed_at")
+      .select("name, scoring_closed_at, tie_break_criterion_id")
       .eq("id", id)
       .single();
     if (error) {
@@ -58,6 +76,29 @@ export default function EventScreen() {
     }
     setEventName(data.name);
     setScoring(scoringWindowOf(data.scoring_closed_at));
+    setTieBreak(tieBreakOf(data.tie_break_criterion_id));
+  }
+
+  // The organizer declares which criterion settles a tie, before the event
+  // (ADR 0006). Null is a declaration too — "no tie-break" — and it is the
+  // state an event starts in, where tied contestants share a rank instead.
+  // Only the owner may write this column; the database enforces that, so a
+  // refused write surfaces here rather than being assumed impossible.
+  async function declareTieBreak(criterionId: string | null) {
+    setChangingTieBreak(true);
+    const { data, error } = await supabase
+      .from("events")
+      .update({ tie_break_criterion_id: criterionId })
+      .eq("id", id)
+      .select("tie_break_criterion_id")
+      .single();
+    setChangingTieBreak(false);
+
+    if (error) {
+      Alert.alert("Could not change the tie-break criterion", error.message);
+      return;
+    }
+    setTieBreak(tieBreakOf(data.tie_break_criterion_id));
   }
 
   // Closing ends the judging period for every judge of this event at once;
@@ -329,6 +370,36 @@ export default function EventScreen() {
         onChangeText={setNewMax}
       />
       <Button title="Add criterion" onPress={addCriterion} />
+      <ThemedText type="subtitle">Tie-break</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        If two contestants finish on the same total, whoever averaged higher on
+        this criterion places first. With no tie-break criterion they share a
+        rank, shown as tied.
+      </ThemedText>
+      {criteria.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Add a criterion first. The tie-break is one of this event&apos;s own
+          criteria.
+        </ThemedText>
+      ) : (
+        <>
+          <TieBreakOption
+            label="No tie-break"
+            selected={isNoTieBreakDeclared(tieBreak)}
+            disabled={changingTieBreak}
+            onPress={() => declareTieBreak(null)}
+          />
+          {criteria.map((c) => (
+            <TieBreakOption
+              key={c.id}
+              label={c.name}
+              selected={isDeclaredCriterion(tieBreak, c.id)}
+              disabled={changingTieBreak}
+              onPress={() => declareTieBreak(c.id)}
+            />
+          ))}
+        </>
+      )}
       <ThemedText type="subtitle">Contestants</ThemedText>
       {contestants.map((c, index) => (
         <ThemedText key={c.id}>
@@ -359,6 +430,44 @@ export default function EventScreen() {
   );
 }
 
+// One tie-break choice. Nothing is marked chosen until the event has loaded, so
+// an unknown tie-break is not shown as the organizer having picked "none".
+function TieBreakOption({
+  label,
+  selected,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.tieBreakOption,
+        {
+          backgroundColor: selected
+            ? theme.backgroundSelected
+            : theme.backgroundElement,
+          borderColor: selected ? theme.text : theme.backgroundSelected,
+        },
+      ]}
+    >
+      <ThemedText type={selected ? "smallBold" : "small"}>
+        {selected ? `${label} ✓` : label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 function formatClosedAt(closedAt: string): string {
   const closed = new Date(closedAt);
   return Number.isNaN(closed.getTime()) ? closedAt : closed.toLocaleString();
@@ -372,5 +481,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     color: "#888",
+  },
+  // Tall enough to tap one-handed without aiming.
+  tieBreakOption: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    minHeight: 48,
+    justifyContent: "center",
   },
 });
