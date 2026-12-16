@@ -127,16 +127,16 @@ Whether a breakdown view is built so the organizer can explain such an order is 
 
 ## Consequences
 
-This ADR changes no code, no SQL and no screens. Everything below is follow-on work, and **none of it is done here**.
+This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **part B's comparator has since shipped** in PR #22 (BELL-25). What step 10 must do is still ahead of it, and **what gets rounded** is still undecided.
 
-### Its own issue: the comparator
+### Done: the comparator (BELL-25)
 
-- **`rankContestants`' comparator changes to compare at four decimal places.** Today it sorts on raw doubles with `b.score - a.score` (`src/tabulation/weighted.ts:58`). This is a change to calculation semantics and to the meaning of its order, so `AGENTS.md` makes it its own issue rather than a side change in step 10 — **with tests covering mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
-- **Full precision is kept everywhere else.** `judgeTotal` and `contestantScore` are not rounded; four decimal places is a comparison precision, not a storage or calculation precision. The four is a magic number and has to be named and justified where it lives.
+- **`rankContestants`' comparator compares at four decimal places** — **done** in PR #22. It previously sorted on raw doubles with `b.score - a.score`; both the total and the tie-break average now pass through `forComparison` (`src/tabulation/weighted.ts:109-111`), which rounds to four places for the comparison alone. Being a change to calculation semantics and to the meaning of its order, `AGENTS.md` made it its own issue rather than a side change in step 10, and it shipped with the tests that required — **mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
+- **Full precision is kept everywhere else.** `judgeTotal` and `contestantScore` are not rounded; four decimal places is a comparison precision, not a storage or calculation precision. The four is a magic number, and it is named and justified where it lives: `RANK_COMPARISON_DECIMALS` (`src/tabulation/weighted.ts:11-15`).
 
 ### What step 10 must do (BELL-21)
 
-- **Display totals at two decimal places.** Nothing in the code rounds anything today, so this is new display formatting with no existing behavior to preserve.
+- **Display totals at two decimal places.** Nothing in the code rounds anything for storage or display today — the comparator's rounding is internal to the comparison — so this is new display formatting with no existing behavior to preserve.
 - **Settle "what gets rounded"** — see above — as part of scoping, and **decide whether a breakdown view is in scope**.
 
 ### Accepted costs
@@ -146,5 +146,5 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 ### Documentation this decision changes
 
-- `AGENTS.md` § "Open decisions" item 6 said "Display rounding. Do not add rounding rules; keep full precision in calculations." Both halves are now decided, so that line is amended in the same PR as this acceptance.
-- `docs/tabulator-plan.md` §10 question 5 moves from open to settled, in both its parts.
+- `AGENTS.md` § "Open decisions" item 6 said "Display rounding. Do not add rounding rules; keep full precision in calculations." Both halves are now decided, so that line was amended in the same PR as this acceptance.
+- `docs/tabulator-plan.md` §10 question 5 moved from open to settled, in both its parts.
