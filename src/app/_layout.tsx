@@ -56,6 +56,10 @@ function RootNavigator() {
           name="event/[id]"
           options={{ headerShown: true, title: "Event" }}
         />
+        <Stack.Screen
+          name="results/[id]"
+          options={{ headerShown: true, title: "Results" }}
+        />
       </Stack.Protected>
 
       {/* judges */}

@@ -33,3 +33,10 @@ export function scoringWindowOf(
 export function canWriteScores(window: ScoringWindow): boolean {
   return window.kind === "open";
 }
+
+// When scoring closed, as the organizer reads it. A timestamp the device cannot
+// parse is shown as it was stored rather than as "Invalid Date".
+export function closedAtLabel(closedAt: string): string {
+  const closed = new Date(closedAt);
+  return Number.isNaN(closed.getTime()) ? closedAt : closed.toLocaleString();
+}
