@@ -28,6 +28,15 @@ const fineCriteria: Criterion[] = [
   { id: "bonus", weight: 3, max: 10 },
 ];
 
+// Audience worth 1% out of 100 moves one judge's total by 0.001 per 0.1 scored,
+// so averaging the same 0.1 over a different number of judges lands a real gap on
+// either side of the fourth decimal place the comparator stops at.
+const boundaryCriteria: Criterion[] = [
+  { id: "talent", weight: 60, max: 10 },
+  { id: "poise", weight: 39, max: 10 },
+  { id: "audience", weight: 1, max: 100 },
+];
+
 const localCriteria: Criterion[] = [
   { id: "production", weight: 30, max: 30 },
   { id: "talent", weight: 30, max: 30 },
@@ -126,16 +135,6 @@ test("the same pair shares a rank when no tie-break is configured", () => {
   ]);
 });
 
-test("totals that differ past the fourth decimal place tie", () => {
-  const result = rankContestants(repeatingCriteria, [
-    { id: "Fay", sheets: [{ talent: 7.6, poise: 10, qa: 2.8 }] },
-    { id: "Gus", sheets: [{ talent: 8.0, poise: 10, qa: 2.5 }] },
-  ]);
-
-  expect(result.map((r) => r.rank)).toEqual([1, 1]);
-  expect(result.every((r) => r.tied)).toBe(true);
-});
-
 test("a tie-break that itself ties leaves the contestants sharing a rank", () => {
   const result = rankContestants(
     criteria,
@@ -185,6 +184,49 @@ test("a gap of 0.03 still separates two contestants", () => {
   expect(result.map((r) => [r.id, r.rank, r.tied])).toEqual([
     ["Lia", 1, false],
     ["Kai", 2, false],
+  ]);
+});
+
+// A panel of identical sheets, except the first judge's audience score. One judge
+// scoring 0.1 higher moves the contestant's average by 0.001 / judges.
+const panel = (judges: number, firstAudience: number) =>
+  Array.from({ length: judges }, (_, judge) => ({
+    talent: 8,
+    poise: 8,
+    audience: judge === 0 ? firstAudience : 50,
+  }));
+
+test("a real gap smaller than the fourth decimal place shares a rank", () => {
+  // 0.1 from one judge of 25 is a genuine 0.00004 gap: smaller than the
+  // comparison precision, so it must not place one contestant above the other.
+  const result = rankContestants(boundaryCriteria, [
+    { id: "Mel", sheets: panel(25, 50) },
+    { id: "Noe", sheets: panel(25, 50.1) },
+  ]);
+
+  const gap = Math.abs(result[0].score - result[1].score);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(0.0001);
+  expect(result.map((r) => [r.rank, r.tied])).toEqual([
+    [1, true],
+    [1, true],
+  ]);
+});
+
+test("a real gap larger than the fourth decimal place still separates", () => {
+  // The same 0.1 over 5 judges is a 0.0002 gap, just the other side of the
+  // comparison precision, and a real difference that small still has to place.
+  const result = rankContestants(boundaryCriteria, [
+    { id: "Mel", sheets: panel(5, 50) },
+    { id: "Noe", sheets: panel(5, 50.1) },
+  ]);
+
+  const gap = Math.abs(result[0].score - result[1].score);
+  expect(gap).toBeGreaterThan(0.0001);
+  expect(gap).toBeLessThan(0.001);
+  expect(result.map((r) => [r.id, r.rank, r.tied])).toEqual([
+    ["Noe", 1, false],
+    ["Mel", 2, false],
   ]);
 });
 
