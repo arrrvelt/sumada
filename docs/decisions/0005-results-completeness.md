@@ -112,7 +112,7 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 ### Still undecided, and not decided here
 
-- **What a breakdown view shows**, if one is built — see [ADR 0007](0007-results-precision-and-rounding.md). Step 10's scope question, not an option in any ADR.
+- **What a breakdown view shows**, if one is built — see [ADR 0007](0007-results-precision-and-rounding.md). Not an option in any ADR. Whether one is built at all was settled on 2026-12-16: it is **out of step 10's scope** and is its own issue, BELL-31. What it shows is that issue's question, and is still open.
 
 ### Documentation this decision changes
 
