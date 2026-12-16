@@ -1,7 +1,7 @@
 # 0007. How are results rounded, and does rounding decide the ranking?
 
 - **Status:** Accepted — part A: A3 (two decimal places); part B: B3 (rank compared at four decimal places)
-- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted), 2026-12-16 (amended: what gets rounded, the breakdown view, and part B's reach)
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted), 2026-12-16 (amended: what gets rounded, the breakdown view, part B's reach, and how an apparently-equal order is explained — the last of those carries two display questions still **Proposed**)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 5 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which fixed what a judge may enter and explicitly left display rounding here; [ADR 0006](0006-tie-behavior.md), whose ties only exist at the precision this ADR chooses; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
@@ -123,38 +123,77 @@ Part A asked a second question — whether the two decimal places apply to **the
 
 This is the "simple answer" the Options section above named, and it settles the sub-choice without reopening A3. It binds any screen that prints a result number, including a breakdown view if one is built — the rule does not wait on that view, so the view is not a reason to leave the rule open.
 
-### Not an ADR question, and now its own issue: the breakdown view itself
+What the rule binds is a number that says **what a contestant scored**. A difference between two such numbers is not one of them; see "the gap, not more digits" below, which is why that answer costs this one nothing.
+
+### How an apparently-equal order is explained: the gap, not more digits
 
 A3 + B3 ranks on finer precision than it displays, so two contestants can both print **`96.60`** and hold ranks 1 and 2 on a real gap — `0.0022`, say. This is B1's criticism in smaller form, and it is the accepted cost of A3 + B3. It also means [ADR 0006](0006-tie-behavior.md)'s shared-rank tie fires **less often** than the screen shows apparently-equal numbers.
 
-Whether a breakdown view is built so the organizer can explain such an order is **not an option in any ADR**, and it was recorded here as step 10's open scope question. The **project owner answered it on 2026-12-16: it is out of step 10's scope, and it is its own issue.** It is filed as **BELL-31**, in Backlog, with step 10 shipping as its entry criterion. The owner's reasoning: a breakdown is worth designing against a results screen that exists rather than against a guess at one, so the commitment is to the follow-up, not to a design made now.
+How the organizer sees the reason for such an order was left open here. The **project owner answered it on 2026-12-16: show the gap between the two contestants, not more decimal places on each total.** Two contestants both printing `96.60` stay printed as `96.60`, and the screen says one of them is **ahead by `0.0022`**. The difference is shown as a difference; neither score gains a digit.
 
-So step 10 ships the ranked totals without a breakdown, and the question of what a breakdown shows belongs to BELL-31. It gates nothing here.
+His reasoning, and the reason this is recorded rather than built quietly: it is what keeps the one-rule-everywhere answer above intact. **A difference between two totals is not a result number.** The two decimal places bind every number that says what a contestant scored; a gap says how far apart two of them are, which is a different quantity, so it can carry its own precision while the organizer still states one rule for score numbers without a footnote. Revealing four-place totals was the alternative, and it is the one he turned down — it answers the same question by giving the organizer two rounding rules to explain.
+
+The choice decides nothing about ranking. The order is settled where it always was, at four decimal places inside `rankContestants`; the gap only reports it. One thing follows directly:
+
+**A gap is only ever shown between contestants at different ranks.** Where contestants genuinely share a rank the screen says *tied*, from the `tied` flag [ADR 0006](0006-tie-behavior.md) requires — never from a gap of zero, and never from two totals that print the same. An apparently-equal order and a real tie are different things and must read differently.
+
+Two display questions the choice implies are **not decided**, and are proposed below.
+
+#### Proposed, awaiting the owner: what precision the gap prints at
+
+**Status: Proposed — not decided. BELL-31 may not assume either reading.**
+
+`0.0022` cannot be shown at two decimal places; it would print `0.00` and explain nothing. So the gap needs a precision of its own, and the obvious candidate is **four decimal places**, matching `RANK_COMPARISON_DECIMALS` — the precision the order was actually decided at. The sharper question underneath it is **which two numbers get subtracted**, and the two readings differ in a case that matters:
+
+- **The totals as the comparator saw them** — each rounded to four places, then subtracted. **Recommended.** The gap shown is then exactly the gap that placed them, its smallest possible non-zero value is `0.0001`, and it can never print as `0.0000` beside two different ranks.
+- **The raw full-precision totals**, printed at four places. Truer to what is stored, and for an ordinary pair it prints the same thing. But a raw gap finer than four decimal places **can** exist: two totals sitting either side of a four-place rounding boundary — `96.6000499…` and `96.60005` — round to `96.6000` and `96.6001`, so they hold different ranks on a raw difference of about `1e-10`. Printed at four places that reads `0.0000`, which puts the unexplained order this change exists to remove inside the explanation itself.
+
+So, to the question of whether a gap finer than four places can exist and what is printed if so: under the recommended reading **no** — contestants the total separated differ by at least `0.0001` at the compared precision. Under the raw reading **yes, and it prints `0.0000`**.
+
+One cost of the recommended reading, stated before it is approved: the four-place rounding lives in `src/tabulation/weighted.ts` as the unexported `forComparison`, and BELL-31 is written to leave that file alone. Approving this reading means BELL-31 either reads the rounding from there or restates it in `src/lib/`. That is a build question for BELL-31 to settle, not a decision here, but it is not free.
+
+#### Proposed, awaiting the owner: when the gap is shown
+
+**Status: Proposed — not decided. BELL-31 may not assume either reading.**
+
+- **Only when the two totals print identically at two decimal places**, and the order would otherwise look arbitrary. **Recommended.** The gap exists to explain an order the printed numbers do not; where they already explain it, `ahead by 2.4000` beside `96.60` and `94.20` adds nothing and competes with the numbers that matter. It keeps the screen quiet and is still sayable in one sentence: when two totals print the same, the screen says who is ahead and by how much. The condition keys on **the printed numbers being equal**, not on the raw gap being small — deliberately, so it fires exactly where the screen looks arbitrary. Where three or more contestants print the same total, each adjacent pair carries its own gap.
+- **Always, beside every adjacent pair.** One rule rather than a condition, nothing to test for, and the organizer meets it before they need it. Against: a four-place number beside every row of a phone screen, nearly all of them explaining an order the totals already explained, and it quietly suggests the fourth decimal matters in general — the impression A3 was chosen to avoid.
+
+A case neither option covers, named so BELL-31 does not have to guess: two contestants **equal at four decimal places on the total** can still be separated by the tie-break criterion average ([ADR 0006](0006-tie-behavior.md)). Their gap on the total is `0.0000` and the total is not what separated them, so a gap is the wrong thing to print — the screen should say the tie-break criterion decided it. **This cannot arise yet**: no caller passes `tieBreakerId`, and wiring `events.tie_break_criterion_id` into a ranking is still its own issue. Recommended as the reading for when it does, and proposed with the rest.
+
+### Not an ADR question, and now its own issue: the screen that explains it
+
+Whether anything is built so the organizer can explain such an order is **not an option in any ADR**, and it was recorded here as step 10's open scope question. The **project owner answered it on 2026-12-16: it is out of step 10's scope, and it is its own issue.** It is filed as **BELL-31**, with step 10 shipping as its entry criterion. The owner's reasoning: it is worth designing against a results screen that exists rather than against a guess at one, so the commitment was to the follow-up, not to a design made then.
+
+Step 10 has since shipped (PR #25) and the design is now chosen, so **what BELL-31 builds is no longer a breakdown view.** A per-judge or per-criterion breakdown was one of three options put to the owner on 2026-12-16; he took the gap instead, because it explains every ambiguous order rather than most of them and costs a change to one screen rather than a new one. **BELL-31 now builds the gap on the organizer's existing results screen** (`src/app/results/[id].tsx`): the gap as a tested pure function in `src/lib/`, read off the full-precision score `eventResults` already returns, with no new route and no ranking or rounding semantics moved. It is blocked on this amendment, because the two proposals above are things it must not guess. A breakdown view is not scheduled work.
+
+So step 10 shipped the ranked totals without either, and nothing here gates it.
 
 [ADR 0005](0005-results-completeness.md) and [ADR 0006](0006-tie-behavior.md) are Accepted alongside this one. Step 10 needed all three, and 0006 depended on part B.
 
 ## Consequences
 
-This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **part B's comparator has since shipped** in PR #22 (BELL-25). What step 10 must do is still ahead of it. **Nothing in this ADR is undecided**: the three questions it left open — what gets rounded, the breakdown view's scope, and part B's reach — were all answered by the owner on 2026-12-16 and are recorded above.
+This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and two pieces have since shipped: **part B's comparator** in PR #22 (BELL-25) and **step 10's results screen** in PR #25 (BELL-21). **Four questions this ADR left open were answered by the owner on 2026-12-16** — what gets rounded, the breakdown view's scope, part B's reach, and how an apparently-equal order is explained — and all four are recorded above. **Two display questions the last of those implies are Proposed and await him**: what precision the gap prints at, and when the gap is shown. Neither touches ranking, and **BELL-31 is blocked until they are answered** — it implements them rather than picking them.
 
 ### Done: the comparator (BELL-25)
 
 - **`rankContestants`' comparator compares at four decimal places** — **done** in PR #22. It previously sorted on raw doubles with `b.score - a.score`; both the total and the tie-break average now pass through `forComparison` (`src/tabulation/weighted.ts:109-111`), which rounds to four places for the comparison alone. **Covering both numbers is the decided behavior**, ratified by the owner on 2026-12-16 — see part B above. Being a change to calculation semantics and to the meaning of its order, `AGENTS.md` made it its own issue rather than a side change in step 10, and it shipped with the tests that required — **mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
 - **Full precision is kept everywhere else.** `judgeTotal` and `contestantScore` are not rounded; four decimal places is a comparison precision, not a storage or calculation precision. The four is a magic number, and it is named and justified where it lives: `RANK_COMPARISON_DECIMALS` (`src/tabulation/weighted.ts:11-15`).
 
-### What step 10 must do (BELL-21)
+### Done: step 10's results screen (BELL-21)
 
-- **Display totals at two decimal places.** Nothing in the code rounds anything for storage or display today — the comparator's rounding is internal to the comparison — so this is new display formatting with no existing behavior to preserve.
-- **Apply the two decimal places to every result number the screen shows**, not the total alone — see "What gets rounded" above. Step 10 **implements** this rule; it does not decide it, and it may not narrow it.
-- **Ship without a breakdown view.** Its scope is settled as out of step 10 and filed as **BELL-31** — see above. Step 10 neither builds it nor re-scopes it.
+- **Totals print at two decimal places** — **done** in PR #25. Nothing in the code rounded anything for storage or display before it, and the comparator's rounding is internal to the comparison, so this was new display formatting with no existing behavior to preserve. It lives in `src/lib/result-number.ts` as `RESULT_DECIMALS` and `formatResultNumber`.
+- **The two decimal places apply to every result number the screen shows**, not the total alone — see "What gets rounded" above. Step 10 **implemented** this rule; it did not decide it and did not narrow it.
+- **It shipped without a breakdown view**, as its scope settled — see above. What explains an apparently-equal order is the gap, and building that on this screen is **BELL-31**'s, once the two proposals above are answered.
 
 ### Accepted costs
 
 - The second decimal of an average of one-decimal judgements is not a quantity any judge intended to express, and `96.60` versus `96.57` is a distinction nobody set out to make. A3 was chosen knowing that.
-- Two contestants printing the same number can hold different ranks. B3 was chosen knowing that, and it is why a breakdown was worth filing as **BELL-31** rather than dropping. Until that ships, an order the printed totals do not explain is something the organizer cannot see the reason for on the screen — accepted, with step 10 shipping first on purpose.
+- Two contestants printing the same number can hold different ranks. B3 was chosen knowing that, and it is why the follow-up was worth filing as **BELL-31** rather than dropping. **How that cost is paid is now chosen** (2026-12-16): the screen states the gap that separated the pair — both totals keep printing `96.60`, and a line says one is ahead by `0.0022` — rather than revealing finer totals, so the cost is absorbed without a second rounding rule. What remains of it is narrower and has an owner: **until BELL-31 ships**, an order the printed totals do not explain is still something the organizer cannot see the reason for on the screen, and BELL-31 itself waits on the two proposals above. Step 10 shipped first on purpose, and the gap is built against the screen it shipped.
 
 ### Documentation this decision changes
 
 - `AGENTS.md` § "Open decisions" item 6 said "Display rounding. Do not add rounding rules; keep full precision in calculations." Both halves are now decided, so that line was amended in the same PR as this acceptance.
 - `docs/tabulator-plan.md` §10 question 5 moved from open to settled, in both its parts.
 - The 2026-12-16 amendment above carried its three answers into the same files — `AGENTS.md` item 6 no longer carries "what gets rounded" as an open sub-choice, `docs/tabulator-plan.md` §10 records the rounding rule and both answers under "Step 10's scoping: settled", and `docs/roadmap.md` and `docs/product.md` state the rule with the breakdown named as BELL-31.
+- The gap answer, same date, went into the same four files again: they now name **the gap** rather than a breakdown view as what BELL-31 builds, and each carries the two **Proposed** display questions as open, since `AGENTS.md` § "Open decisions" is where an agent looks to find out whether something is settled. `docs/decisions/0005-results-completeness.md` stopped listing "what a breakdown view shows" as the open follow-up, because no breakdown view is scheduled.
