@@ -112,7 +112,7 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 ### Still undecided, and not decided here
 
-- **What a breakdown view shows**, if one is built — see [ADR 0007](0007-results-precision-and-rounding.md). Not an option in any ADR. Whether one is built at all was settled on 2026-12-16: it is **out of step 10's scope** and is its own issue, BELL-31. What it shows is that issue's question, and is still open.
+- **How an order the printed totals do not explain is explained** — see [ADR 0007](0007-results-precision-and-rounding.md). Not an option in any ADR. It was settled on 2026-12-16: it is **out of step 10's scope**, it is its own issue, BELL-31, and what it shows is **the gap between the two contestants** rather than the breakdown view that issue first described. Two display questions about the gap — what precision it prints at, and when it is shown — are **Proposed** in ADR 0007 and still open. None of this touches completeness; a contestant with no complete sheet is outside the ranking entirely, so no gap is shown against one.
 
 ### Documentation this decision changes
 
