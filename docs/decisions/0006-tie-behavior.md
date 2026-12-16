@@ -118,32 +118,32 @@ A remark of the owner's implies a per-event *ties allowed* flag:
 
 ## Consequences
 
-This ADR changes no code, no SQL and no screens. Everything below is follow-on work, and **none of it is done here**.
+This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **most of it has since shipped**: the schema change in PR #19 (BELL-24) and the shared-rank fallback in PR #22 (BELL-25). Each item below says where it stands. **One is still open** — feeding the declared criterion into a ranking.
 
-### Its own issue: the schema change
+### Done: the schema change (BELL-24)
 
-- **A nullable tie-break criterion reference on `events`**, landing as a **new numbered migration, `supabase/migrations/0003_*.sql`**. Nothing is appended to an existing migration — [ADR 0001](0001-schema-file-rerunnability.md) settled that, and `0001_initial_schema.sql` and `0002_add_events_scoring_closed.sql` are both merged. The column is nullable because an event without a declared tie-break criterion is normal, and that event falls straight through to the shared-rank fallback.
+- **A nullable tie-break criterion reference on `events`** — **done**, as `supabase/migrations/0003_add_events_tie_break_criterion.sql`, shipped in PR #19. Nothing was appended to an existing migration — [ADR 0001](0001-schema-file-rerunnability.md) settled that — so `0001_initial_schema.sql`, `0002_add_events_scoring_closed.sql` and this one are all merged as their own numbered files. The column is nullable because an event without a declared tie-break criterion is normal, and that event falls straight through to the shared-rank fallback.
 
-### Its own issue: the shared-rank fallback
+### Done: the shared-rank fallback (BELL-25)
 
-- **`rankContestants` has to stop numbering every contestant distinctly.** Today its last line is `ranked.map((item, index) => ({ ...item, rank: index + 1 }))`, so two contestants on the same total take ranks 1 and 2. Shared ranks are a change to its numbering, which is calculation semantics and so needs an issue that asks for it (`AGENTS.md`), with tests. The alternative noted in option 2 — step 10 grouping equal scores for display without touching the utility — is open to whoever takes that issue.
+- **`rankContestants` no longer numbers every contestant distinctly** — **done** in PR #22. It previously ended on `ranked.map((item, index) => ({ ...item, rank: index + 1 }))`, so two contestants on the same total took ranks 1 and 2. Numbering now runs through `numberDensely` (`src/tabulation/weighted.ts:79-98`): contestants that `nothingSeparates` (`:102-107`) cannot tell apart share a rank, and each is marked `tied` (`:8`) so a caller can distinguish a shared rank from a distinct one without comparing scores itself. Being a change to calculation semantics, it took its own issue and shipped with tests (`AGENTS.md`). The alternative noted in option 2 — step 10 grouping equal scores for display without touching the utility — was not taken; the utility does it.
 - **The rank after a shared rank is the immediately following number — dense ranking, 1, 1, 2.** Option 2 asked whether it should be 1, 1, 3 or 1, 1, 2 and the question was still open when this ADR was accepted. It is now settled: the **project owner** chose it in chat on **2026-12-10**, with the two put to him as option A (1, 1, 3, standard competition ranking) and option B (1, 1, 2, dense ranking). He chose **option B**.
   - **His reasoning, recorded because it is the product argument and not a preference:** every place from first down is always filled, so an organizer announcing results never has to explain a missing second place. Standard competition ranking leaves gaps — two contestants tied for first and the next one is third — and that gap is something the organizer has to explain in front of an audience, for no gain on screen.
   - **Worked example:** totals of 100, 95, 95, 90 rank as **1, 2, 2, 3**. Under the rejected option A they would have been 1, 2, 2, 4.
-  - The issue that builds the fallback **implements this rule rather than deciding it**. What counts as equal in the first place is [ADR 0007](0007-results-precision-and-rounding.md) part B: totals are compared at four decimal places.
+  - The issue that built the fallback **implemented this rule rather than deciding it** (BELL-25). What counts as equal in the first place is [ADR 0007](0007-results-precision-and-rounding.md) part B: totals are compared at four decimal places.
 
-### Its own issue: feeding the criterion in
+### Still open: feeding the criterion in
 
-- **Step 10 passes the event's declared criterion as `rankContestants`'s existing `tieBreakerId`.** The parameter and its `criterionAverage` sort already exist (`src/tabulation/weighted.ts:42,53,58,63-72`); only the configuration behind it is new. This part changes nothing in the utilities.
+- **Step 10 passes the event's declared criterion as `rankContestants`'s existing `tieBreakerId`.** **This is the one follow-on of this ADR still open.** The parameter and its `criterionAverage` sort exist (`src/tabulation/weighted.ts:51,62,68-72,113-122`) and the column now exists too, but nothing joins them: no caller passes `tieBreakerId`, so nothing reads `events.tie_break_criterion_id` yet. This part changes nothing in the utilities.
 
 ### Accepted costs
 
 - A tie-break on one criterion's **plain average** decides a placement, not on the weighted result. That is deliberate, and it is what the existing parameter does.
 - **A single-criterion tie-break can still tie** — identical sheets, or equal averages on that criterion — which is exactly why option 2 is the fallback rather than a discarded option.
-- The event screen gains a field for declaring the criterion.
+- The event screen gained a field for declaring the criterion — **done** in PR #19 (BELL-24), on the organizer's event screen (`src/app/event/[id].tsx`).
 
 ### Documentation this decision changes
 
-- `AGENTS.md` § "Open decisions" item 5 said of the existing mechanism "do not change that or extend it." 3a extends it and the option 2 fallback changes it, so that line is amended in the same PR as this acceptance.
-- `docs/tabulator-plan.md` §10 question 4 moves from open to settled.
+- `AGENTS.md` § "Open decisions" item 5 said of the existing mechanism "do not change that or extend it." 3a extends it and the option 2 fallback changes it, so that line was amended in the same PR as this acceptance.
+- `docs/tabulator-plan.md` §10 question 4 moved from open to settled.
 - The 2026-12-10 amendment above carried the dense-ranking answer into the same two files — `AGENTS.md` item 5 no longer calls the numbering undecided, and `docs/tabulator-plan.md`'s ADR 0006 entry names it — and, at the owner's request, into `docs/roadmap.md`'s tie-behavior summary.
