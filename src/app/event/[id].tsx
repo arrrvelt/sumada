@@ -1,4 +1,9 @@
-import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import {
+  router,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+} from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Alert,
@@ -19,6 +24,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { generateRoomCode } from "@/lib/room-code";
 import { scoreCompleteness, ScoreRowRef } from "@/lib/score-completeness";
 import {
+  closedAtLabel,
   ScoringWindow,
   scoringWindowOf,
   UNKNOWN_SCORING_WINDOW,
@@ -320,7 +326,7 @@ export default function EventScreen() {
           <ThemedText type="small">
             {scoring.kind === "open"
               ? "Scoring is open. Your judges can enter and change scores."
-              : `Scoring closed on ${formatClosedAt(scoring.closedAt)}. Your judges can still see their scores but cannot change them.`}
+              : `Scoring closed on ${closedAtLabel(scoring.closedAt)}. Your judges can still see their scores but cannot change them.`}
           </ThemedText>
           <Button
             title={scoring.kind === "open" ? "Close scoring" : "Reopen scoring"}
@@ -339,6 +345,17 @@ export default function EventScreen() {
           onConfirm={confirmClose}
         />
       ) : null}
+      <ThemedText type="subtitle">Results</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Your contestants ranked by weighted total, from the scoresheets your
+        judges have finished.
+      </ThemedText>
+      <Button
+        title="See results"
+        onPress={() =>
+          router.push({ pathname: "/results/[id]", params: { id } })
+        }
+      />
       <ThemedText type="subtitle">Criteria</ThemedText>
       {criteria.map((c) => (
         <ThemedText key={c.id}>
@@ -466,11 +483,6 @@ function TieBreakOption({
       </ThemedText>
     </Pressable>
   );
-}
-
-function formatClosedAt(closedAt: string): string {
-  const closed = new Date(closedAt);
-  return Number.isNaN(closed.getTime()) ? closedAt : closed.toLocaleString();
 }
 
 const styles = StyleSheet.create({

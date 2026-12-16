@@ -1,5 +1,6 @@
 import {
   canWriteScores,
+  closedAtLabel,
   scoringWindowOf,
   UNKNOWN_SCORING_WINDOW,
 } from "./scoring-window";
@@ -32,5 +33,15 @@ describe("canWriteScores", () => {
 
   it("refuses writes while the close state is still unknown", () => {
     expect(canWriteScores(UNKNOWN_SCORING_WINDOW)).toBe(false);
+  });
+});
+
+describe("closedAtLabel", () => {
+  it("shows the close time in the device's own format", () => {
+    expect(closedAtLabel("2026-12-06T15:25:14Z")).toContain("2026");
+  });
+
+  it("shows a timestamp it cannot parse as it was stored", () => {
+    expect(closedAtLabel("whenever")).toBe("whenever");
   });
 });

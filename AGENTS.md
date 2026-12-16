@@ -47,7 +47,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 # Sumada-specific rules
 
-Sumada is a mobile-first app for organizing judged events and calculating rankings from judges' scores. Organizers create events with criteria, contestants and judges, and judges join with a code; the organizer closes scoring for the event when judging is over, and can reopen it. The judge scoresheet is **built, verified by code inspection and not at runtime** — nobody has walked it on a device. The organizer's ranked results screen is **planned and not yet built** (see `docs/product.md` for what the code does today and `docs/roadmap.md` for the current step).
+Sumada is a mobile-first app for organizing judged events and calculating rankings from judges' scores. Organizers create events with criteria, contestants and judges, and judges join with a code; the organizer closes scoring for the event when judging is over, and can reopen it. The judge scoresheet and the organizer's ranked results screen are both **built, verified by code inspection and not at runtime** — nobody has walked either on a device (see `docs/product.md` for what the code does today and `docs/roadmap.md` for the current step).
 
 ## Overrides to the Expo defaults above
 
