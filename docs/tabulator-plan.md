@@ -63,6 +63,8 @@ The pure TypeScript utilities currently:
 2. Average the score sheets supplied for a contestant.
 3. Rank scored contestants from highest total to lowest, skipping contestants with no sheets.
 4. Accept an optional criterion whose average is used as a secondary sort value.
+5. Compare totals at **four decimal places** ([ADR 0007](decisions/0007-results-precision-and-rounding.md) part B), so floating-point noise never decides a placement. Nothing is rounded for storage or display.
+6. Give contestants that nothing separates — equal at four decimal places, and not separated by the tie-break criterion either — a **shared rank, numbered densely** ([ADR 0006](decisions/0006-tie-behavior.md)): 100, 95, 95, 90 ranks as 1, 2, 2, 3. Each result carries a `tied` flag so a caller can tell a shared rank from a distinct one.
 
 The event screen collects criterion names, weights, and maximum values. It displays whether total weight reaches 100% and prevents adding a criterion that would take the total above 100%. The utilities and setup UI do not define the complete event scoring lifecycle.
 
