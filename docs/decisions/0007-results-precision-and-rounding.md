@@ -1,7 +1,7 @@
 # 0007. How are results rounded, and does rounding decide the ranking?
 
 - **Status:** Accepted — part A: A3 (two decimal places); part B: B3 (rank compared at four decimal places)
-- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted)
+- **Date:** 2026-12-06 (proposed), 2026-12-08 (accepted), 2026-12-16 (amended: what gets rounded, the breakdown view, and part B's reach)
 - **Deciders:** project owner
 - **Relates to:** BELL-18; open question 5 in `docs/tabulator-plan.md` §10; Phase 1 step 10 (organizer results and ranking); [ADR 0002](0002-criterion-scale.md), which fixed what a judge may enter and explicitly left display rounding here; [ADR 0006](0006-tie-behavior.md), whose ties only exist at the precision this ADR chooses; [ADR 0005](0005-results-completeness.md), the third question step 10 needs
 
@@ -105,6 +105,8 @@ The organizer sees **two decimal places** — `96.60`. Not A2, which was the rec
 
 Calculations **keep full precision**; **ranking compares at four decimal places.**
 
+**The four decimal places cover both numbers the comparator orders on: the contestant's total and the tie-break criterion average.** This ADR's own wording said only "ranking compares at four decimal places" and did not say whether the tie-break average was included. PR #22 (BELL-25) compared both at four places and flagged the reading as a judgement call rather than a decision. The **project owner ratified it on 2026-12-16**: leaving the tie-break on raw subtraction would reintroduce the `1e-14` defect one step later in the sort, where it is harder to see — a contestant placed ahead on float noise inside the tie-break is the same failure as being placed ahead on float noise inside the total, and part B exists to remove that failure, not to remove it from one of the two comparisons. This records what shipped; it changes no code and does not alter part B's choice of B3.
+
 The owner confirmed this reading explicitly against B1, and it is worth saying why that confirmation was needed at all. His first answer, as recorded in BELL-18's *Owner's answers, recorded* comment of 2026-12-07, was:
 
 > full precision, ranking compared at 4
@@ -113,38 +115,46 @@ That is B3's definition and not B1's, and the two are different answers, so the 
 
 Choosing B3 also means **not** moving to B2. The screen can therefore print the same number twice at different ranks; see below.
 
-### Not decided: what gets rounded
+### What gets rounded: the same rule everywhere a number appears
 
-Part A asks a second question — whether the two decimal places apply to **the contestant's total only, or also to any per-judge or per-criterion number a breakdown view shows**. **The owner did not answer it, and this ADR records no answer.** It is carried to **step 10's scoping (BELL-21)**. Nobody may pick it silently in the meantime; `AGENTS.md`'s rule against inventing behavior applies to it exactly as it applied to this whole ADR.
+Part A asked a second question — whether the two decimal places apply to **the contestant's total only, or also to any per-judge or per-criterion number a breakdown view shows**. It was unanswered when this ADR was accepted and was carried to step 10's scoping. It is now settled: the **project owner chose it on 2026-12-16** — **the same rule everywhere a number appears.**
 
-### Not decided, and not an ADR question: the breakdown view itself
+**Two decimal places on every result number the organizer sees**: the contestant's total, and equally any per-judge or per-criterion number shown beside it, wherever such a number is shown. The owner's reasoning: one rule is something an organizer can state without a footnote, where a total-only rule means explaining which numbers on the screen obey it and which do not.
+
+This is the "simple answer" the Options section above named, and it settles the sub-choice without reopening A3. It binds any screen that prints a result number, including a breakdown view if one is built — the rule does not wait on that view, so the view is not a reason to leave the rule open.
+
+### Not an ADR question, and now its own issue: the breakdown view itself
 
 A3 + B3 ranks on finer precision than it displays, so two contestants can both print **`96.60`** and hold ranks 1 and 2 on a real gap — `0.0022`, say. This is B1's criticism in smaller form, and it is the accepted cost of A3 + B3. It also means [ADR 0006](0006-tie-behavior.md)'s shared-rank tie fires **less often** than the screen shows apparently-equal numbers.
 
-Whether a breakdown view is built so the organizer can explain such an order is **step 10's scope question, not an option in any ADR**. It gates nothing here.
+Whether a breakdown view is built so the organizer can explain such an order is **not an option in any ADR**, and it was recorded here as step 10's open scope question. The **project owner answered it on 2026-12-16: it is out of step 10's scope, and it is its own issue.** It is filed as **BELL-31**, in Backlog, with step 10 shipping as its entry criterion. The owner's reasoning: a breakdown is worth designing against a results screen that exists rather than against a guess at one, so the commitment is to the follow-up, not to a design made now.
+
+So step 10 ships the ranked totals without a breakdown, and the question of what a breakdown shows belongs to BELL-31. It gates nothing here.
 
 [ADR 0005](0005-results-completeness.md) and [ADR 0006](0006-tie-behavior.md) are Accepted alongside this one. Step 10 needed all three, and 0006 depended on part B.
 
 ## Consequences
 
-This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **part B's comparator has since shipped** in PR #22 (BELL-25). What step 10 must do is still ahead of it, and **what gets rounded** is still undecided.
+This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **part B's comparator has since shipped** in PR #22 (BELL-25). What step 10 must do is still ahead of it. **Nothing in this ADR is undecided**: the three questions it left open — what gets rounded, the breakdown view's scope, and part B's reach — were all answered by the owner on 2026-12-16 and are recorded above.
 
 ### Done: the comparator (BELL-25)
 
-- **`rankContestants`' comparator compares at four decimal places** — **done** in PR #22. It previously sorted on raw doubles with `b.score - a.score`; both the total and the tie-break average now pass through `forComparison` (`src/tabulation/weighted.ts:109-111`), which rounds to four places for the comparison alone. Being a change to calculation semantics and to the meaning of its order, `AGENTS.md` made it its own issue rather than a side change in step 10, and it shipped with the tests that required — **mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
+- **`rankContestants`' comparator compares at four decimal places** — **done** in PR #22. It previously sorted on raw doubles with `b.score - a.score`; both the total and the tie-break average now pass through `forComparison` (`src/tabulation/weighted.ts:109-111`), which rounds to four places for the comparison alone. **Covering both numbers is the decided behavior**, ratified by the owner on 2026-12-16 — see part B above. Being a change to calculation semantics and to the meaning of its order, `AGENTS.md` made it its own issue rather than a side change in step 10, and it shipped with the tests that required — **mathematically-equal totals that differ in floating point** (the Ana/Ben case above), **and ties at exactly four decimal places.**
 - **Full precision is kept everywhere else.** `judgeTotal` and `contestantScore` are not rounded; four decimal places is a comparison precision, not a storage or calculation precision. The four is a magic number, and it is named and justified where it lives: `RANK_COMPARISON_DECIMALS` (`src/tabulation/weighted.ts:11-15`).
 
 ### What step 10 must do (BELL-21)
 
 - **Display totals at two decimal places.** Nothing in the code rounds anything for storage or display today — the comparator's rounding is internal to the comparison — so this is new display formatting with no existing behavior to preserve.
-- **Settle "what gets rounded"** — see above — as part of scoping, and **decide whether a breakdown view is in scope**.
+- **Apply the two decimal places to every result number the screen shows**, not the total alone — see "What gets rounded" above. Step 10 **implements** this rule; it does not decide it, and it may not narrow it.
+- **Ship without a breakdown view.** Its scope is settled as out of step 10 and filed as **BELL-31** — see above. Step 10 neither builds it nor re-scopes it.
 
 ### Accepted costs
 
 - The second decimal of an average of one-decimal judgements is not a quantity any judge intended to express, and `96.60` versus `96.57` is a distinction nobody set out to make. A3 was chosen knowing that.
-- Two contestants printing the same number can hold different ranks. B3 was chosen knowing that, and it is why the breakdown question is live.
+- Two contestants printing the same number can hold different ranks. B3 was chosen knowing that, and it is why a breakdown was worth filing as **BELL-31** rather than dropping. Until that ships, an order the printed totals do not explain is something the organizer cannot see the reason for on the screen — accepted, with step 10 shipping first on purpose.
 
 ### Documentation this decision changes
 
 - `AGENTS.md` § "Open decisions" item 6 said "Display rounding. Do not add rounding rules; keep full precision in calculations." Both halves are now decided, so that line was amended in the same PR as this acceptance.
 - `docs/tabulator-plan.md` §10 question 5 moved from open to settled, in both its parts.
+- The 2026-12-16 amendment above carried its three answers into the same files — `AGENTS.md` item 6 no longer carries "what gets rounded" as an open sub-choice, `docs/tabulator-plan.md` §10 records the rounding rule and both answers under "Step 10's scoping: settled", and `docs/roadmap.md` and `docs/product.md` state the rule with the breakdown named as BELL-31.
