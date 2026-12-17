@@ -18,9 +18,16 @@
 //     place.** `rankContestants` drops a contestant with no sheets; this module
 //     keeps them and labels them rather than letting them fall off the screen.
 //
+// It also carries the event's declared tie-break criterion to the ranking
+// (ADR 0006): `rankContestants` has always taken an optional `tieBreakerId`,
+// and this is where `events.tie_break_criterion_id` becomes it. Nothing is
+// decided here either — which criterion settles a tie is the organizer's
+// declaration, read by `src/lib/tie-break.ts`.
+//
 // Nothing here ranks and nothing here calculates a score. Placement, order and
 // the `tied` flag all come from `rankContestants`; this module decides which
-// sheets it sees and how its answer is laid out.
+// sheets it sees, which criterion breaks its ties, and how its answer is laid
+// out.
 
 import {
   missingSheets,
@@ -31,6 +38,11 @@ import {
   type ScoreCompleteness,
   type ScoreRowRef,
 } from "@/lib/score-completeness";
+import {
+  declaredCriterionId,
+  UNKNOWN_TIE_BREAK,
+  type TieBreak,
+} from "@/lib/tie-break";
 import { rankContestants, type Criterion } from "@/tabulation/weighted";
 
 // A stored score: the triple that says the row exists, plus the value the
@@ -42,6 +54,12 @@ export type EventResultsInput = {
   contestants: ContestantRef[];
   criteria: Criterion[];
   scores: ScoreRow[];
+  // The event's declared tie-break criterion, as `src/lib/tie-break.ts` reads
+  // `events.tie_break_criterion_id` (ADR 0006). Carried as that reading rather
+  // than as the raw column so the three states stay apart here: an absent field
+  // is an event that has not loaded, which is not the organizer having chosen
+  // no tie-break.
+  tieBreak?: TieBreak;
 };
 
 // Where a contestant placed, or that they have no complete sheet to place on.
@@ -89,12 +107,16 @@ export function eventResults(input: EventResultsInput): EventResults {
   // is what makes the screen read the same way on every load.
   const byName = [...contestants].sort(byNameThenId);
 
+  // The declared criterion is handed over as `rankContestants`' existing
+  // `tieBreakerId`; where the event declared none, the call is the one it has
+  // always made and the ranking is unchanged.
   const ranked = rankContestants(
     criteria,
     byName.map((contestant) => ({
       id: contestant.id,
       sheets: sheets.get(contestant.id) ?? [],
     })),
+    declaredCriterionId(input.tieBreak ?? UNKNOWN_TIE_BREAK),
   );
 
   const named = new Map(

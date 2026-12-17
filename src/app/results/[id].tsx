@@ -21,6 +21,7 @@ import {
   type ScoringWindow,
 } from "@/lib/scoring-window";
 import { supabase } from "@/lib/supabase";
+import { tieBreakOf } from "@/lib/tie-break";
 
 // What the organizer is looking at. A ranking that has not loaded is not an
 // empty ranking, and an event this organizer does not own is not an event with
@@ -46,7 +47,7 @@ export default function ResultsScreen() {
     // event id comes back as no row rather than as their results.
     const event = await supabase
       .from("events")
-      .select("name, scoring_closed_at")
+      .select("name, scoring_closed_at, tie_break_criterion_id")
       .eq("id", id)
       .maybeSingle();
     if (event.error) {
@@ -117,6 +118,11 @@ export default function ResultsScreen() {
         contestants: contestantRows,
         criteria: criteria.data ?? [],
         scores,
+        // The criterion the organizer declared settles a tie (ADR 0006). Read
+        // from the event row that is in hand, so the ranking is only ever
+        // assembled from a loaded event — never from "no tie-break declared"
+        // standing in for one that has not arrived.
+        tieBreak: tieBreakOf(event.data.tie_break_criterion_id),
       }),
     });
   }, [id]);

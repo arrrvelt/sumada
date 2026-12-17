@@ -5,6 +5,7 @@ import {
   type ResultRow,
   type ScoreRow,
 } from "./results";
+import { tieBreakOf } from "./tie-break";
 
 // ADR 0005's worked example: one complete sheet of 10, 10, 5 gives 100.
 const criteria = [
@@ -280,6 +281,91 @@ test("contestants sharing a rank are ordered by name, whatever order they arrive
       expect(row.placing).toMatchObject({ rank: 1, tied: true });
     }
   }
+});
+
+// Two sheets that both total 90 by different routes: 8/10/5 and 10/10/2.5.
+// They differ on talent and agree on poise, so one of the event's criteria
+// separates them as a tie-break and another does not.
+const equalTotals = [
+  ...sheet("jo", "ana", { talent: 8, poise: 10, qa: 5 }),
+  ...sheet("jo", "ben", { talent: 10, poise: 10, qa: 2.5 }),
+];
+
+test("the declared tie-break criterion separates equal totals", () => {
+  const results = eventResults({
+    judges: [judges[0]],
+    contestants,
+    criteria,
+    scores: equalTotals,
+    tieBreak: tieBreakOf("talent"),
+  });
+
+  // Ben's 10 on talent against Ana's 8 puts Ben first — ahead of Ana, who
+  // sorts before him by name, so this is the tie-break deciding it and not the
+  // order the contestants arrived in.
+  expect(names(results)).toEqual(["Ben", "Ana"]);
+  expect(rowFor(results, "ben").placing).toMatchObject({
+    rank: 1,
+    tied: false,
+  });
+  expect(rowFor(results, "ana").placing).toMatchObject({
+    rank: 2,
+    tied: false,
+  });
+});
+
+test("a declared criterion that does not separate them leaves them tied", () => {
+  // Poise is 10 for both, so ADR 0006's fallback applies: a shared rank, each
+  // marked tied.
+  const results = eventResults({
+    judges: [judges[0]],
+    contestants,
+    criteria,
+    scores: equalTotals,
+    tieBreak: tieBreakOf("poise"),
+  });
+
+  expect(rowFor(results, "ana").placing).toMatchObject({ rank: 1, tied: true });
+  expect(rowFor(results, "ben").placing).toMatchObject({ rank: 1, tied: true });
+});
+
+test("equal totals with nothing declared rank as they always have", () => {
+  // The ordinary case: a null column, and an event that has not loaded reaching
+  // the same ranking rather than being read as "the organizer chose none".
+  for (const tieBreak of [tieBreakOf(null), undefined]) {
+    const results = eventResults({
+      judges: [judges[0]],
+      contestants,
+      criteria,
+      scores: equalTotals,
+      tieBreak,
+    });
+
+    expect(rowFor(results, "ana").placing).toMatchObject({
+      rank: 1,
+      tied: true,
+    });
+    expect(rowFor(results, "ben").placing).toMatchObject({
+      rank: 1,
+      tied: true,
+    });
+  }
+});
+
+test("a declared criterion no sheet carries separates nobody", () => {
+  // The declaration survives the criterion being deleted from the event, so the
+  // id can point at nothing the sheets have. Every contestant then averages 0
+  // on it, which separates no one, and the shared rank stands.
+  const results = eventResults({
+    judges: [judges[0]],
+    contestants,
+    criteria,
+    scores: equalTotals,
+    tieBreak: tieBreakOf("deleted-criterion"),
+  });
+
+  expect(rowFor(results, "ana").placing).toMatchObject({ rank: 1, tied: true });
+  expect(rowFor(results, "ben").placing).toMatchObject({ rank: 1, tied: true });
 });
 
 test("unscored contestants come after the ranked ones, in name order", () => {

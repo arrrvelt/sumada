@@ -1,10 +1,24 @@
 import { formatGap, separationOf, type Separation } from "./result-gap";
 import { formatResultNumber } from "./result-number";
-import { type Placing } from "./results";
+import { eventResults, type Placing, type ScoreRow } from "./results";
+import { tieBreakOf } from "./tie-break";
 import { rankContestants } from "@/tabulation/weighted";
 
 function ranked(rank: number, score: number, tied = false): Placing {
   return { kind: "ranked", rank, score, tied };
+}
+
+function sheetRows(
+  judgeId: string,
+  contestantId: string,
+  scores: Record<string, number>,
+): ScoreRow[] {
+  return Object.entries(scores).map(([criterionId, score]) => ({
+    judge_id: judgeId,
+    contestant_id: contestantId,
+    criterion_id: criterionId,
+    score,
+  }));
 }
 
 const unscored: Placing = { kind: "unscored" };
@@ -62,6 +76,39 @@ test("float noise handed two different ranks is never printed as a gap", () => {
   );
 
   expect(separation).toEqual({ kind: "tieBreak" });
+});
+
+test("a pair the tie-break criterion separated is reached from a real ranking", () => {
+  // The case ADR 0007 recorded for when a caller passes `tieBreakerId`, now
+  // that one does (BELL-37). Both contestants total exactly 90 by different
+  // routes, so the total cannot separate them at four decimal places; talent
+  // can, and the organizer declared it. They hold two ranks on a gap of zero,
+  // which is the one thing that must not print as `0.0000`.
+  const results = eventResults({
+    judges: [{ id: "jo", name: "Jo", user_id: "user-jo" }],
+    contestants: [
+      { id: "ana", name: "Ana" },
+      { id: "ben", name: "Ben" },
+    ],
+    criteria: [
+      { id: "talent", weight: 50, max: 10 },
+      { id: "poise", weight: 30, max: 10 },
+      { id: "qa", weight: 20, max: 5 },
+    ],
+    scores: [
+      ...sheetRows("jo", "ana", { talent: 8, poise: 10, qa: 5 }),
+      ...sheetRows("jo", "ben", { talent: 10, poise: 10, qa: 2.5 }),
+    ],
+    tieBreak: tieBreakOf("talent"),
+  });
+
+  const [first, second] = results.rows;
+  expect(first.placing).toMatchObject({ rank: 1, tied: false });
+  expect(second.placing).toMatchObject({ rank: 2, tied: false });
+
+  expect(separationOf(first.placing, second.placing)).toEqual({
+    kind: "tieBreak",
+  });
 });
 
 test("a pair the printed totals already separate says nothing", () => {

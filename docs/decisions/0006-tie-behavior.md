@@ -118,7 +118,7 @@ A remark of the owner's implies a per-event *ties allowed* flag:
 
 ## Consequences
 
-This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **most of it has since shipped**: the schema change in PR #19 (BELL-24) and the shared-rank fallback in PR #22 (BELL-25). Each item below says where it stands. **One is still open** — feeding the declared criterion into a ranking.
+This ADR changed no code, no SQL and no screens itself. Everything below is follow-on work, each piece its own issue, and **all of it has since shipped**: the schema change in PR #19 (BELL-24), the shared-rank fallback in PR #22 (BELL-25), and feeding the declared criterion into a ranking (BELL-37). Each item below says where it stands.
 
 ### Done: the schema change (BELL-24)
 
@@ -132,9 +132,9 @@ This ADR changed no code, no SQL and no screens itself. Everything below is foll
   - **Worked example:** totals of 100, 95, 95, 90 rank as **1, 2, 2, 3**. Under the rejected option A they would have been 1, 2, 2, 4.
   - The issue that built the fallback **implemented this rule rather than deciding it** (BELL-25). What counts as equal in the first place is [ADR 0007](0007-results-precision-and-rounding.md) part B: totals are compared at four decimal places.
 
-### Still open: feeding the criterion in
+### Done: feeding the criterion in (BELL-37)
 
-- **Step 10 passes the event's declared criterion as `rankContestants`'s existing `tieBreakerId`.** **This is the one follow-on of this ADR still open.** The parameter and its `criterionAverage` sort exist (`src/tabulation/weighted.ts:51,62,68-72,113-122`) and the column now exists too, but nothing joins them: no caller passes `tieBreakerId`, so nothing reads `events.tie_break_criterion_id` yet. This part changes nothing in the utilities.
+- **Step 10 passes the event's declared criterion as `rankContestants`'s existing `tieBreakerId`** — **done**. The parameter and its `criterionAverage` sort already existed and the column already existed; what was missing was the join between them, and it is now `src/lib/results.ts`: `EventResultsInput` carries the event's `TieBreak` reading, and `eventResults` passes the declared criterion id to `rankContestants`. The results screen selects `tie_break_criterion_id` with the rest of the event row and reads it through `src/lib/tie-break.ts`, so an event that has not loaded stays "unknown" rather than being ranked as "no tie-break declared". As promised, this part changed nothing in the utilities: `src/tabulation/` is untouched.
 
 ### Accepted costs
 

@@ -44,3 +44,13 @@ export function isDeclaredCriterion(
 export function isNoTieBreakDeclared(tieBreak: TieBreak): boolean {
   return tieBreak.kind === "unset";
 }
+
+// The criterion a ranking breaks ties on, as `rankContestants` takes it: a
+// criterion id, or undefined where there is none to give it. Only a declared
+// criterion is one. An event that has not loaded is still "unknown" here rather
+// than "the organizer chose no tie-break" — the two stay different readings of
+// the column, and neither has a criterion to rank on, so both leave the
+// ranking's optional tie-breaker unset.
+export function declaredCriterionId(tieBreak: TieBreak): string | undefined {
+  return tieBreak.kind === "declared" ? tieBreak.criterionId : undefined;
+}
