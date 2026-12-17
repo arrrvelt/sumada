@@ -12,7 +12,12 @@ export type Ranked = {
 // below any difference a judging panel expresses and far above the 1e-14 noise
 // floating-point addition introduces, so noise never decides a placement.
 // It is a comparison precision only — nothing stored or returned is rounded.
-const RANK_COMPARISON_DECIMALS = 4;
+//
+// Exported, with `forComparison` below, so the gap the results screen states
+// between two contestants whose totals print the same is rounded by the same
+// function at the same precision that decided their order (ADR 0007, BELL-31).
+// Restating the four in `src/lib/` would leave two copies to drift apart.
+export const RANK_COMPARISON_DECIMALS = 4;
 
 // Total score for one judge, based on the criteria and their weights
 export function judgeTotal(
@@ -106,7 +111,10 @@ function nothingSeparates(a: Ranked, b: Ranked): boolean {
   );
 }
 
-function forComparison(score: number): number {
+// A score as the comparator sees it. Exported for the results screen's gap,
+// which must subtract the totals as this comparator saw them; its body, its
+// callers here and what it returns are unchanged.
+export function forComparison(score: number): number {
   return Number(score.toFixed(RANK_COMPARISON_DECIMALS));
 }
 

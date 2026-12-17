@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { formatGap, separationOf, type Separation } from "@/lib/result-gap";
 import { formatResultNumber } from "@/lib/result-number";
 import {
   eventResults,
@@ -162,8 +163,14 @@ export default function ResultsScreen() {
             completeness={state.results.completeness}
             scoring={state.scoring}
           />
-          {state.results.rows.map((row) => (
-            <Placement key={row.id} row={row} />
+          {state.results.rows.map((row, index) => (
+            // The row above is what a gap is measured against, so each
+            // placement is handed the one printed immediately before it.
+            <Placement
+              key={row.id}
+              row={row}
+              ahead={state.results.rows[index - 1]}
+            />
           ))}
           {state.results.rows.length === 0 ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -178,9 +185,14 @@ export default function ResultsScreen() {
 
 // One contestant's place. The total is the only result number on this screen,
 // and it is rounded for display only — two decimal places, the same rule
-// everywhere a number appears (ADR 0007 part A).
-function Placement({ row }: { row: ResultRow }) {
+// everywhere a number appears (ADR 0007 part A). The gap below it is not a
+// result number and does not obey that rule; `separationOf` decides whether
+// there is one to state at all, and `ahead` is the contestant printed above.
+function Placement({ row, ahead }: { row: ResultRow; ahead?: ResultRow }) {
   const theme = useTheme();
+  const separation = ahead
+    ? separationLine(separationOf(ahead.placing, row.placing), ahead.name)
+    : null;
 
   return (
     <View
@@ -193,6 +205,7 @@ function Placement({ row }: { row: ResultRow }) {
           : "Not scored yet"}
       </ThemedText>
       <ThemedText type="small">{placeLine(row.placing)}</ThemedText>
+      {separation ? <ThemedText type="small">{separation}</ThemedText> : null}
       <ThemedText type="small" themeColor="textSecondary">
         {sheetLine(row)}
       </ThemedText>
@@ -274,6 +287,24 @@ function placeLine(placing: Placing): string {
     return "No complete scoresheet yet, so there is no total to place.";
   }
   return placing.tied ? `Rank ${placing.rank} — tied` : `Rank ${placing.rank}`;
+}
+
+// Why this contestant sits below the one above when both totals print the same
+// number — the gap that separated them, at the precision it was decided on
+// (ADR 0007). There is nothing to say for an ordinary pair, and nothing to say
+// for a shared rank either: that reads as tied, on the line above.
+function separationLine(
+  separation: Separation,
+  aheadName: string,
+): string | null {
+  switch (separation.kind) {
+    case "gap":
+      return `${aheadName} is ahead by ${formatGap(separation.gap)}.`;
+    case "tieBreak":
+      return `${aheadName} is ahead on the tie-break criterion, not on the total.`;
+    default:
+      return null;
+  }
 }
 
 function sheetLine(row: ResultRow): string {
