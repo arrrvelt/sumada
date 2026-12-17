@@ -1,4 +1,5 @@
 import {
+  declaredCriterionId,
   isDeclaredCriterion,
   isNoTieBreakDeclared,
   tieBreakOf,
@@ -55,5 +56,19 @@ describe("isNoTieBreakDeclared", () => {
 
   it("is false before the event has loaded, so it is not shown as chosen", () => {
     expect(isNoTieBreakDeclared(UNKNOWN_TIE_BREAK)).toBe(false);
+  });
+});
+
+describe("declaredCriterionId", () => {
+  it("gives the ranking the declared criterion", () => {
+    expect(declaredCriterionId(tieBreakOf("criterion-1"))).toBe("criterion-1");
+  });
+
+  it("gives it nothing while nothing is declared", () => {
+    expect(declaredCriterionId(tieBreakOf(null))).toBeUndefined();
+  });
+
+  it("gives it nothing before the event has loaded", () => {
+    expect(declaredCriterionId(UNKNOWN_TIE_BREAK)).toBeUndefined();
   });
 });

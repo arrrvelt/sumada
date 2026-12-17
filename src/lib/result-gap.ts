@@ -88,8 +88,9 @@ export function separationOf(
   if (gap === 0) {
     // Equal at four places and still a rank apart: the total is not what
     // separated them, so the tie-break criterion did (ADR 0006), and a gap is
-    // the wrong thing to print. No caller passes `tieBreakerId`, so this cannot
-    // arise today — it is the recorded reading for when it can.
+    // the wrong thing to print. This arises on a real event since BELL-37:
+    // `eventResults` passes the organizer's declared criterion to
+    // `rankContestants`, so the ranking can separate a pair the total cannot.
     return { kind: "tieBreak" };
   }
   return { kind: "gap", gap };
