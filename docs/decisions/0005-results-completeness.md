@@ -110,9 +110,9 @@ This ADR changes no code, no SQL and no screens. Everything below is follow-on w
 
 - **A close-confirmation step.** Closing should *prompt*, surfacing what is missing before the close takes effect, so closing is a verified act rather than a button. This is the owner's addition in answering this ADR; it goes beyond every option written up above. It is **not** in [the organizer-closed scoring spec](../specs/organizer-closed-scoring.md) and was **deliberately not folded into PR #16**, which was mid-review against that spec. It needs its own issue.
 
-### Still undecided, and not decided here
+### Settled elsewhere, not here
 
-- **How an order the printed totals do not explain is explained** — see [ADR 0007](0007-results-precision-and-rounding.md). Not an option in any ADR. It was settled on 2026-12-16: it is **out of step 10's scope**, it is its own issue, BELL-31, and what it shows is **the gap between the two contestants** rather than the breakdown view that issue first described. Two display questions about the gap — what precision it prints at, and when it is shown — are **Proposed** in ADR 0007 and still open. None of this touches completeness; a contestant with no complete sheet is outside the ranking entirely, so no gap is shown against one.
+- **How an order the printed totals do not explain is explained** — see [ADR 0007](0007-results-precision-and-rounding.md). Not an option in any ADR. It was settled on 2026-12-16: it is **out of step 10's scope**, it is its own issue, BELL-31, and what it shows is **the gap between the two contestants** rather than the breakdown view that issue first described. The two display questions about the gap — what precision it prints at, and when it is shown — were accepted on 2026-12-17 and are recorded in ADR 0007; nothing about the gap is open. None of this touches completeness; a contestant with no complete sheet is outside the ranking entirely, so no gap is shown against one.
 
 ### Documentation this decision changes
 
