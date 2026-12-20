@@ -2,7 +2,7 @@
 
 - **Status:** Empty scaffold (BELL-40). Nothing here is designed yet — every section below is the owner's to fill in.
 - **Date:** 2026-12-20
-- **Decided by:** nothing yet. No ADR covers the UI design; record each choice as one when it is made.
+- **Decided by:** [ADR 0008](../decisions/0008-ui-styling-approach.md) settles how the UI is styled. The rest of the design is unwritten and no other ADR covers it; record each further choice as one when it is made.
 
 ## Purpose and scope
 
@@ -98,10 +98,11 @@ _What every screen has to meet._
 
 ## Open decisions
 
-_Questions this design raises that the owner has not answered yet. One row each; no recommendations here._
+_Questions this design raises, answered and unanswered alike. One row each, with the Status column carrying which it is; no recommendations here._
 
 | Question | Status |
 | --- | --- |
+| How is the UI styled? | **Decided — NativeWind**, by the owner on 2026-12-20 ([ADR 0008](../decisions/0008-ui-styling-approach.md)). Needs a dev build check confirming it works on this project's Expo SDK; that check has not been done. |
 
 ## Out of scope
 
